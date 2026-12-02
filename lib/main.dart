@@ -10,19 +10,16 @@ import 'services/background_service.dart';
 import 'theme/animation_constants.dart';
 import 'visuals/living_sky.dart';
 import 'visuals/cloud_layer.dart';
-import 'visuals/rain_layer.dart';
-import 'visuals/fireflies_layer.dart';
 import 'visuals/scenery/biome_scenery_layer.dart';
+import 'visuals/scenery/scenery_atmosphere.dart';
 import 'widgets/book_modal.dart';
 import 'visuals/collection/collection_grid.dart';
 import 'visuals/dragonfly_layer.dart';
 import 'visuals/water_ripple_layer.dart';
 import 'visuals/shooting_star_layer.dart';
-import 'visuals/mist_layer.dart';
 import 'visuals/wind_gust_layer.dart';
 import 'visuals/egret_flock_layer.dart';
 
-import 'widgets/widget_scenery_snapshot.dart';
 import 'widgets/rice_plant.dart';
 import 'widgets/developer_controls.dart';
 import 'widgets/harvest_dialog.dart';
@@ -35,7 +32,6 @@ import 'services/review/review_service.dart';
 import 'services/review/native_review_service.dart';
 import 'services/review/fake_review_service.dart';
 
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'l10n/app_localizations.dart';
 
 void main() async {
@@ -368,32 +364,11 @@ class _RiceFieldScreenState extends State<RiceFieldScreen>
                   ),
                 ),
 
-              // 1.6. Rain Layer
-              if (state.weatherCondition == WeatherCondition.rainy || state.weatherCondition == WeatherCondition.stormy)
-                Positioned.fill(
-                  child: RepaintBoundary(
-                    child: RainLayer(weather: state.weatherCondition),
-                  ),
-                ),
-
               // 1.8. Egrets (Daylight only)
               if (state.dayPeriod != DayPhase.night &&
                   state.weatherCondition == WeatherCondition.clear)
                 const Positioned.fill(
                   child: RepaintBoundary(child: EgretFlockLayer()),
-                ),
-
-              // 2. Ambient Fireflies (only at night)
-              if (state.dayPeriod == DayPhase.night)
-                const Positioned.fill(
-                  child: RepaintBoundary(child: FirefliesLayer()),
-                ),
-
-              // 3. Morning/Evening Mist
-              if (state.dayPeriod == DayPhase.morning ||
-                  state.dayPeriod == DayPhase.evening)
-                const Positioned.fill(
-                  child: RepaintBoundary(child: MistLayer()),
                 ),
 
               // 4. Scenery Biome Layer (Mountains, Ocean, Plains)
@@ -419,6 +394,13 @@ class _RiceFieldScreenState extends State<RiceFieldScreen>
                       variety: state.currentVariety,
                     ),
                   ),
+                ),
+              ),
+
+              Positioned.fill(
+                child: SceneryAtmosphere(
+                  dayPhase: state.dayPeriod,
+                  weather: state.weatherCondition,
                 ),
               ),
 

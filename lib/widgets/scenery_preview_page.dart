@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/field_state.dart';
 import '../visuals/scenery/biome_scenery_layer.dart';
 import '../visuals/scenery/rainy_field_lane.dart';
+import '../visuals/scenery/scenery_atmosphere.dart';
 
 /// A debug page that lets testers preview landscape variants
 /// with toggleable day phase and weather conditions.
@@ -15,6 +16,7 @@ class SceneryPreviewPage extends StatefulWidget {
 
 class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
   DayPhase _dayPhase = DayPhase.afternoon;
+  WeatherCondition _weather = WeatherCondition.clear;
   LandscapeVariant? _fullscreenVariant;
 
   static const _rainyFieldLaneTitle = '雨後的田邊';
@@ -31,6 +33,20 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
     LandscapeVariant.northEstuary: 'North Estuary\n北部河口',
     LandscapeVariant.southCoast: 'South Coast\n南部海岸',
     LandscapeVariant.eastCoast: 'East Coast\n東部海岸',
+  };
+
+  static const _interactionHints = {
+    LandscapeVariant.centralPlains: '點水圳，看水流往下游。',
+    LandscapeVariant.southPlains: '點鳳梨田，看葉尖彈動。',
+    LandscapeVariant.northHills: '點茶園棧道，留下濕腳印。',
+    LandscapeVariant.northTerraces: '點梯田，看水從石階溢下。',
+    LandscapeVariant.centralHills: '點茶園農路，看茶葉打轉。',
+    LandscapeVariant.centralValley: '點河床，讓卵石在水面跳躍。',
+    LandscapeVariant.eastRiftValley: '點稻田，看蜻蜓繞圈。',
+    LandscapeVariant.eastFoothills: '點金針花，看花瓣散開。',
+    LandscapeVariant.northEstuary: '點紅樹林泥灘，看小螃蟹橫移。',
+    LandscapeVariant.southCoast: '點潮池，看氣泡浮起。',
+    LandscapeVariant.eastCoast: '點礫岸，看碎浪沖過石頭。',
   };
 
   static const _landscapeReferences = {
@@ -116,6 +132,7 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
         backgroundColor: Colors.black87,
         foregroundColor: Colors.white,
         actions: [
+          _buildWeatherMenu(),
           PopupMenuButton<DayPhase>(
             icon: Icon(_dayPhaseIcon(_dayPhase), color: Colors.white),
             onSelected: (phase) => setState(() => _dayPhase = phase),
@@ -257,20 +274,59 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
       DayPhase.evening => const [Color(0xFF737A8C), Color(0xFFCCAC96)],
       DayPhase.night => const [Color(0xFF171F30), Color(0xFF344759)],
     };
+    final cloudCover = switch (_weather) {
+      WeatherCondition.clear => 0.0,
+      WeatherCondition.cloudy => 0.30,
+      WeatherCondition.rainy => 0.46,
+      WeatherCondition.stormy => 0.64,
+    };
+    final overcast = _dayPhase == DayPhase.night
+        ? const Color(0xFF202632)
+        : const Color(0xFF687789);
+
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.center,
-          colors: sky,
+          colors: [
+            for (final color in sky) Color.lerp(color, overcast, cloudCover)!,
+          ],
         ),
       ),
-      child: BiomeSceneryLayer(
-        biome: _biomeFor(variant),
-        dayPhase: _dayPhase,
-        variantOverride: variant,
-        interactive: interactive,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          BiomeSceneryLayer(
+            biome: _biomeFor(variant),
+            dayPhase: _dayPhase,
+            variantOverride: variant,
+            interactive: interactive,
+          ),
+          if (interactive)
+            SceneryAtmosphere(dayPhase: _dayPhase, weather: _weather),
+        ],
       ),
+    );
+  }
+
+  Widget _buildWeatherMenu() {
+    return PopupMenuButton<WeatherCondition>(
+      tooltip: '預覽天氣',
+      initialValue: _weather,
+      icon: Icon(switch (_weather) {
+        WeatherCondition.clear => Icons.wb_sunny_outlined,
+        WeatherCondition.cloudy => Icons.cloud_outlined,
+        WeatherCondition.rainy => Icons.water_drop_outlined,
+        WeatherCondition.stormy => Icons.thunderstorm_outlined,
+      }),
+      onSelected: (weather) => setState(() => _weather = weather),
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: WeatherCondition.clear, child: Text('晴天')),
+        PopupMenuItem(value: WeatherCondition.cloudy, child: Text('多雲')),
+        PopupMenuItem(value: WeatherCondition.rainy, child: Text('下雨')),
+        PopupMenuItem(value: WeatherCondition.stormy, child: Text('雷雨')),
+      ],
     );
   }
 
@@ -313,7 +369,19 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          _buildLandscape(variant, interactive: true),
+          // Swipe left/right to navigate variants
+          GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragEnd: (details) {
+              final index = LandscapeVariant.values.indexOf(variant);
+              if (details.primaryVelocity != null && details.primaryVelocity! < -300 && index < LandscapeVariant.values.length - 1) {
+                setState(() => _fullscreenVariant = LandscapeVariant.values[index + 1]);
+              } else if (details.primaryVelocity != null && details.primaryVelocity! > 300 && index > 0) {
+                setState(() => _fullscreenVariant = LandscapeVariant.values[index - 1]);
+              }
+            },
+            child: _buildLandscape(variant, interactive: true),
+          ),
           // Top bar
           Positioned(
             top: 0,
@@ -348,6 +416,7 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
                         ],
                       ),
                     ),
+                    _buildWeatherMenu(),
                     IconButton(
                       tooltip: '畫面對照',
                       icon: const Icon(Icons.compare_outlined, color: Colors.white),
@@ -382,50 +451,48 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 color: Colors.black.withValues(alpha: 0.5),
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: DayPhase.values.map((phase) {
-                    final isSelected = phase == _dayPhase;
-                    return ChoiceChip(
-                      label: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(_dayPhaseIcon(phase), size: 16,
-                            color: isSelected ? Colors.black : Colors.white70),
-                          const SizedBox(width: 4),
-                          Text(phase.name,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isSelected ? Colors.black : Colors.white70,
-                            ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _interactionHints[variant]!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white70),
+                    ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: DayPhase.values.map((phase) {
+                        final isSelected = phase == _dayPhase;
+                        return ChoiceChip(
+                          label: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(_dayPhaseIcon(phase), size: 16,
+                                color: isSelected ? Colors.black : Colors.white70),
+                              const SizedBox(width: 4),
+                              Text(phase.name,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: isSelected ? Colors.black : Colors.white70,
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                      selected: isSelected,
-                      onSelected: (_) => setState(() => _dayPhase = phase),
-                      selectedColor: Colors.amber,
-                      backgroundColor: Colors.white12,
-                      side: BorderSide.none,
-                    );
-                  }).toList(),
+                          selected: isSelected,
+                          onSelected: (_) => setState(() => _dayPhase = phase),
+                          selectedColor: Colors.amber,
+                          backgroundColor: Colors.white12,
+                          side: BorderSide.none,
+                        );
+                      }).toList(),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ),
-          // Swipe left/right to navigate variants
-          GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onHorizontalDragEnd: (details) {
-              final index = LandscapeVariant.values.indexOf(variant);
-              if (details.primaryVelocity != null && details.primaryVelocity! < -300 && index < LandscapeVariant.values.length - 1) {
-                setState(() => _fullscreenVariant = LandscapeVariant.values[index + 1]);
-              } else if (details.primaryVelocity != null && details.primaryVelocity! > 300 && index > 0) {
-                setState(() => _fullscreenVariant = LandscapeVariant.values[index - 1]);
-              }
-            },
-            child: const SizedBox.expand(),
           ),
         ],
       ),
@@ -442,7 +509,7 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
   }
 }
 
-class _SceneryComparisonPage extends StatelessWidget {
+class _SceneryComparisonPage extends StatefulWidget {
   const _SceneryComparisonPage({
     required this.title,
     required this.asset,
@@ -456,9 +523,17 @@ class _SceneryComparisonPage extends StatelessWidget {
   final Widget scene;
 
   @override
+  State<_SceneryComparisonPage> createState() => _SceneryComparisonPageState();
+}
+
+class _SceneryComparisonPageState extends State<_SceneryComparisonPage> {
+  bool _splitView = true;
+  double _split = 0.5;
+
+  @override
   Widget build(BuildContext context) {
     final image = Image.asset(
-      asset,
+      widget.asset,
       excludeFromSemantics: true,
       errorBuilder: (_, _, _) => const SizedBox(
         width: 280,
@@ -468,53 +543,126 @@ class _SceneryComparisonPage extends StatelessWidget {
         ),
       ),
     );
-    final crop = alignment;
+    final crop = widget.alignment;
+    final reference = FittedBox(
+      fit: BoxFit.contain,
+      child: crop == null
+          ? image
+          : ClipRect(
+              child: Align(
+                alignment: crop,
+                widthFactor: 0.5,
+                heightFactor: 0.5,
+                child: image,
+              ),
+            ),
+    );
+
     return Scaffold(
       backgroundColor: const Color(0xFF171C1B),
       appBar: AppBar(
         backgroundColor: const Color(0xFF171C1B),
         foregroundColor: Colors.white,
-        title: Text(title),
+        title: Text(widget.title),
+        actions: [
+          IconButton(
+            tooltip: _splitView ? '並列對照' : '疊圖對照',
+            icon: Icon(_splitView ? Icons.view_column_outlined : Icons.compare),
+            onPressed: () => setState(() => _splitView = !_splitView),
+          ),
+        ],
       ),
       body: SafeArea(
         top: false,
         child: Padding(
           padding: const EdgeInsets.all(12),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final sideBySide = constraints.maxWidth >= 650;
-              return Flex(
-                direction: sideBySide ? Axis.horizontal : Axis.vertical,
-                children: [
-                  Expanded(
-                    child: _panel(
-                      '構圖參考圖（生成）',
-                      FittedBox(
-                        fit: BoxFit.contain,
-                        child: crop == null
-                            ? image
-                            : ClipRect(
-                                child: Align(
-                                  alignment: crop,
-                                  widthFactor: 0.5,
-                                  heightFactor: 0.5,
-                                  child: image,
-                                ),
-                              ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: sideBySide ? 12 : 0,
-                    height: sideBySide ? 0 : 12,
-                  ),
-                  Expanded(child: _panel('程式繪製', scene)),
-                ],
-              );
-            },
-          ),
+          child: _splitView ? _buildSplitView(reference) : _buildPair(reference),
         ),
       ),
+    );
+  }
+
+  Widget _buildSplitView(Widget reference) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('構圖參考圖（生成）', style: TextStyle(color: Colors.white)),
+            Text('程式繪製', style: TextStyle(color: Colors.white)),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Expanded(
+          child: Center(
+            child: _frame(
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final splitX = constraints.maxWidth * _split;
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      SizedBox.expand(
+                        key: const ValueKey('comparison_scene'),
+                        child: widget.scene,
+                      ),
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        bottom: 0,
+                        width: splitX,
+                        child: ClipRect(
+                          child: OverflowBox(
+                            alignment: Alignment.centerLeft,
+                            minWidth: constraints.maxWidth,
+                            maxWidth: constraints.maxWidth,
+                            child: reference,
+                          ),
+                        ),
+                      ),
+                      if (_split > 0 && _split < 1)
+                        Positioned(
+                          left: splitX - 1,
+                          top: 0,
+                          bottom: 0,
+                          width: 2,
+                          child: const ColoredBox(color: Colors.white),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+        Semantics(
+          label: '參考圖與程式畫面的分界',
+          child: Slider(
+            value: _split,
+            onChanged: (value) => setState(() => _split = value),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPair(Widget reference) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final sideBySide = constraints.maxWidth >= 650;
+        return Flex(
+          direction: sideBySide ? Axis.horizontal : Axis.vertical,
+          children: [
+            Expanded(child: _panel('構圖參考圖（生成）', reference)),
+            SizedBox(
+              width: sideBySide ? 12 : 0,
+              height: sideBySide ? 0 : 12,
+            ),
+            Expanded(child: _panel('程式繪製', widget.scene)),
+          ],
+        );
+      },
     );
   }
 
@@ -524,16 +672,18 @@ class _SceneryComparisonPage extends StatelessWidget {
       children: [
         Text(caption, style: const TextStyle(color: Colors.white)),
         const SizedBox(height: 6),
-        Flexible(
-          child: AspectRatio(
-            aspectRatio: 4 / 3,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: ColoredBox(color: Colors.black, child: content),
-            ),
-          ),
-        ),
+        Flexible(child: _frame(content)),
       ],
+    );
+  }
+
+  Widget _frame(Widget content) {
+    return AspectRatio(
+      aspectRatio: 4 / 3,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: ColoredBox(color: Colors.black, child: content),
+      ),
     );
   }
 }

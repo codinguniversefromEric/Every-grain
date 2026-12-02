@@ -149,25 +149,11 @@ class _SceneLayout {
           ]),
         ];
       case LandscapeVariant.centralValley:
-        slots = const [
-          _Slot(0.8, 0.84, 0.75, [
-            _Decor.modernHouse,
-            _Decor.sanheyuan,
-            _Decor.shrine,
-            _Decor.artHouse,
-          ]),
-        ];
+        break;
       case LandscapeVariant.eastCoast:
         break; // 斷崖海岸保持自然
       case LandscapeVariant.southCoast:
-        slots = const [
-          _Slot(0.2, 0.62, 0.75, [
-            _Decor.temple,
-            _Decor.temple,
-            _Decor.modernHouse,
-          ]),
-          _Slot(0.3, 0.74, 1.05, [_Decor.nightMarket, _Decor.artHouse]),
-        ];
+        break;
       case LandscapeVariant.northEstuary:
         slots = const [
           _Slot(0.42, 0.84, 0.95, [
@@ -469,10 +455,10 @@ class _SceneryPainter extends CustomPainter {
 
   // 河道（中部溪谷）：從地平線往下流出，再往左下展開
   static const _riverCtrl = [
-    Offset(0.56, 0.69),
-    Offset(0.57, 0.77),
-    Offset(0.20, 0.82),
-    Offset(0.04, 1.08),
+    Offset(0.98, 0.49),
+    Offset(0.64, 0.50),
+    Offset(0.43, 0.68),
+    Offset(-0.16, 0.72),
   ];
 
   (Offset, Offset, double) _riverFrame(Size size, double t) {
@@ -488,12 +474,12 @@ class _SceneryPainter extends CustomPainter {
   }
 
   double _riverHalfWidth(Size size, double t) =>
-      (0.008 + 0.092 * t) * size.width;
+      (0.013 + 0.092 * t) * size.shortestSide;
 
   Offset _channelCenter(Size size, double t, int ch) {
     final (pt, nrm, half) = _riverFrame(size, t);
     final bend = 0.14 * sin(t * 2 * pi);
-    final braid = (0.43 + 0.19 * sin(t * 3 * pi)) * min(1.0, t * 6);
+    final braid = (0.64 + 0.29 * sin(t * 3 * pi)) * min(1.0, t * 6);
     final shift = switch (ch) {
       1 => bend - braid,
       2 => bend + braid,
@@ -504,7 +490,7 @@ class _SceneryPainter extends CustomPainter {
 
   double _channelHalf(Size size, double t, int ch) =>
       _riverHalfWidth(size, t) *
-      (ch == 0 ? 0.30 : 0.085 + 0.045 * sin(t * pi));
+      (ch == 0 ? 0.74 : 0.16 + 0.07 * sin(t * pi));
 
   // 貓空纜車
   Offset _gondA(Size s) => Offset(-0.05 * s.width, 0.47 * s.height);
@@ -527,15 +513,11 @@ class _SceneryPainter extends CustomPainter {
   }
 
   // 鄉間道路：由中間偏右的地平線往右下延伸，避開畫面中央的稻株
-  double _roadCx(double t) => 0.64 + 0.22 * t + 0.045 * sin(pi * t);
+  double _roadCx(double t) => 0.34 - 0.19 * t + 0.045 * sin(pi * t);
   double _roadHalf(double t) => 0.006 + 0.104 * t;
   double _roadY(double t) => _plainsTop + (1 - _plainsTop) * t;
 
   // 燈塔
-  static const double _lhScale = 1.1;
-  Offset _lhBase(Size s) => Offset(s.width * 0.06, s.height * 0.545);
-  Offset _lhLamp(Size s) => _lhBase(s).translate(0, -24.5 * _lhScale);
-
   // 風機（河口左側）：高度以寬度為基準，直立螢幕才不會過高
   double _turbineBaseY(Size size, int i) => size.height * (0.62 + i * 0.008);
   double _turbineHeight(Size size, int i) => size.width * (0.2 - i * 0.03);
@@ -602,8 +584,9 @@ class _SceneryPainter extends CustomPainter {
 
     // 1. 背景
     switch (variant) {
-      case LandscapeVariant.eastRiftValley:
       case LandscapeVariant.centralValley:
+        _drawDajiaSlopes(canvas, size, p, rng);
+      case LandscapeVariant.eastRiftValley:
         // 遠方山稜：填補兩側稜線交會處的缺口
         _drawMountain(canvas, size, p, p.farMountain, 0.28, h * 0.5, h * 0.52,
             30, 6, 1.0, rng);
@@ -652,10 +635,47 @@ class _SceneryPainter extends CustomPainter {
         _drawOcean(canvas, size, p, h * 0.58);
         if (variant == LandscapeVariant.eastCoast) {
           _drawDistantIsland(canvas, size, p, h * 0.58);
-          // 清水斷崖意象：只佔左半，直落海面
-          _drawMountain(canvas, size, p, p.nearMountain, 0.78, h * 0.34,
-              h * 0.575, 30, 5, 1.2, rng,
-              forested: true, xEndFrac: 0.55, bottomY: h * 0.582);
+          final cliff = Path()
+            ..moveTo(0, h * 0.02)
+            ..lineTo(w * 0.11, h * 0.06)
+            ..lineTo(w * 0.21, h * 0.18)
+            ..lineTo(w * 0.32, h * 0.23)
+            ..lineTo(w * 0.43, h * 0.35)
+            ..lineTo(w * 0.55, h * 0.39)
+            ..lineTo(w * 0.64, h * 0.47)
+            ..lineTo(w * 0.77, h * 0.56)
+            ..lineTo(w * 0.84, h * 0.58)
+            ..quadraticBezierTo(w * 0.31, h * 0.58, 0, h * 0.65)
+            ..close();
+          canvas.drawPath(
+            cliff,
+            Paint()
+              ..shader = ui.Gradient.linear(
+                Offset.zero,
+                Offset(w * 0.8, h * 0.58),
+                [p.nearMountain, p.farMountain],
+              ),
+          );
+          canvas.save();
+          canvas.clipPath(cliff);
+          for (var i = 0; i < 12; i++) {
+            final x = w * (0.03 + i * 0.058);
+            final baseY = h * (0.63 - i * 0.005);
+            final extent = w * (0.07 + rng.nextDouble() * 0.08);
+            final face = Path()
+              ..moveTo(x, h * (0.10 + i * 0.036))
+              ..lineTo(x + extent * 0.45, baseY - h * 0.12)
+              ..lineTo(x + extent, baseY)
+              ..lineTo(x + extent * 0.72, baseY)
+              ..close();
+            canvas.drawPath(
+              face,
+              Paint()..color = Color.lerp(
+                p.nearMountain, p.haze, 0.25 + rng.nextDouble() * 0.25,
+              )!,
+            );
+          }
+          canvas.restore();
           _drawMistBand(canvas, size, h * 0.47, 30, p, 0.14);
         }
       case LandscapeVariant.northEstuary:
@@ -688,13 +708,13 @@ class _SceneryPainter extends CustomPainter {
       case LandscapeVariant.eastFoothills:
         _drawHillMounds(canvas, size, p, rng, _HillStyle.paddy);
       case LandscapeVariant.centralValley:
-        _drawPlainsFields(canvas, size, p, startY: 0.69);
         _drawRiver(canvas, size, p, rng);
       case LandscapeVariant.northEstuary:
         _drawEstuary(canvas, size, p, rng);
       case LandscapeVariant.southCoast:
+        break;
       case LandscapeVariant.eastCoast:
-        _drawCoastBeach(canvas, size, p);
+        _drawEastCoastShore(canvas, size, p);
     }
 
     // 3 + 4. 直立物件（固定元素 + 聚落）：收集後依接地 y 由遠到近畫。
@@ -735,22 +755,11 @@ class _SceneryPainter extends CustomPainter {
             () => _drawSilvergrassCluster(
                 canvas, p, rng, Offset(w * 0.2, h * 0.8), 1.1));
       case LandscapeVariant.centralValley:
-        _drawRailwayTrack(canvas, size, p);
-        stand(
-            h * 0.76,
-            () => _drawTrees(canvas, size, p, rng,
-                count: 3, y: h * 0.76, spread: w * 0.4, x0: w * 0.58));
+        _drawValleyBridge(canvas, size, p);
       case LandscapeVariant.eastCoast:
-        stand(
-            h * 0.72,
-            () => _drawPalmTrees(canvas, p, rng,
-                count: 2, y: h * 0.72, spread: w * 0.3));
+        break;
       case LandscapeVariant.southCoast:
-        stand(h * 0.545, () => _drawLighthouse(canvas, size, p));
-        stand(
-            h * 0.62,
-            () => _drawPalmTrees(canvas, p, rng,
-                count: 3, y: h * 0.62, spread: w * 0.45));
+        break;
       case LandscapeVariant.northEstuary:
         stand(h * 0.62, () => _drawWindTurbinePylons(canvas, size, p));
         stand(
@@ -810,22 +819,7 @@ class _SceneryPainter extends CustomPainter {
     if (animationValue == 0) return;
     final anim = animationValue;
 
-    if (variant == LandscapeVariant.eastRiftValley) {
-      _drawBalloons(canvas, size, p, anim);
-    }
-
-    if (variant == LandscapeVariant.centralValley) {
-      _drawTrain(canvas, size, p, anim);
-    }
-
-    if (variant == LandscapeVariant.southCoast ||
-        variant == LandscapeVariant.eastCoast) {
-      _drawWaves(canvas, size, p, anim);
-    }
-
-    if (variant == LandscapeVariant.southCoast ||
-        variant == LandscapeVariant.eastCoast ||
-        variant == LandscapeVariant.northEstuary) {
+    if (variant == LandscapeVariant.northEstuary) {
       _drawFishingBoat(canvas, size, p, anim);
     }
 
@@ -846,10 +840,6 @@ class _SceneryPainter extends CustomPainter {
 
     if (variant == LandscapeVariant.northHills) {
       _drawGondolaCabins(canvas, size, p, anim);
-    }
-
-    if (variant == LandscapeVariant.southCoast) {
-      _drawLighthouseBeam(canvas, size, p, anim);
     }
 
     for (int i = 0; i < layout.placements.length; i++) {
@@ -1591,115 +1581,253 @@ class _SceneryPainter extends CustomPainter {
     );
   }
 
-  /// 河床外框（河道本體、鐵橋位置共用）
-  ({Path bed, List<Offset> left, List<Offset> right}) _riverOutline(Size size) {
-    const n = 40;
-    final left = <Offset>[], right = <Offset>[];
-    for (int i = 0; i <= n; i++) {
-      final (pt, nrm, half) = _riverFrame(size, i / n);
-      left.add(pt + nrm * half);
-      right.add(pt - nrm * half);
+  void _drawDajiaSlopes(Canvas canvas, Size size, _SceneryPalette p, Random rng) {
+    final w = size.width, h = size.height;
+    final paint = Paint();
+    final profiles = [
+      ([0.13, 0.17, 0.17, 0.21, 0.29, 0.22, 0.20, 0.15, 0.12],
+       Color.lerp(p.farMountain, p.haze, 0.11)!),
+      ([0.075, 0.11, 0.155, 0.20, 0.31, 0.37, 0.39, 0.41, 0.43],
+       Color.lerp(p.nearMountain, p.tree, 0.24)!),
+      ([0.43, 0.40, 0.38, 0.35, 0.31, 0.279, 0.22, 0.18, 0.13],
+       Color.lerp(p.nearMountain, p.land, 0.20)!),
+    ];
+    for (final (profile, color) in profiles) {
+      final ridge = <Offset>[];
+      for (int i = 0; i <= 96; i++) {
+        final x = i / 96;
+        final index = min((x * 8).floor(), 7);
+        final y = ui.lerpDouble(profile[index], profile[index + 1], x * 8 - index)!;
+        ridge.add(Offset(w * x, h * (y + 0.004 * sin(i * 0.67) + 0.0025 * sin(i * 1.61))));
+      }
+      final slope = Path()..moveTo(ridge.first.dx, ridge.first.dy);
+      for (final point in ridge.skip(1)) {
+        slope.lineTo(point.dx, point.dy);
+      }
+      slope
+        ..lineTo(w, h * 0.52)
+        ..lineTo(0, h * 0.52)
+        ..close();
+      canvas.drawPath(
+        slope,
+        paint
+          ..shader = ui.Gradient.linear(
+            Offset(0, h * 0.09), Offset(w, h * 0.49),
+            [color, Color.lerp(color, p.land, 0.42)!],
+          ),
+      );
+      paint.shader = null;
+      canvas.save();
+      canvas.clipPath(slope);
+      for (int i = 0; i < 270; i++) {
+        final x = rng.nextDouble();
+        final y = 0.15 + 0.34 * rng.nextDouble();
+        final r = size.shortestSide * (0.002 + 0.014 * rng.nextDouble());
+        final grove = Color.lerp(color, i.isEven ? p.tree : p.haze, 0.08 + rng.nextDouble() * 0.18)!;
+        canvas.drawOval(
+          Rect.fromCenter(center: Offset(w * x, h * y), width: r * 2.1, height: r * 0.88),
+          paint..color = grove.withValues(alpha: 0.32),
+        );
+      }
+      canvas.restore();
     }
-    final bed = Path()..moveTo(left.first.dx, left.first.dy);
-    for (final o in left.skip(1)) {
-      bed.lineTo(o.dx, o.dy);
-    }
-    for (final o in right.reversed) {
-      bed.lineTo(o.dx, o.dy);
-    }
-    return (bed: bed..close(), left: left, right: right);
+    _drawMistBand(canvas, size, h * 0.29, h * 0.032, p, 0.17);
+    _drawMistBand(canvas, size, h * 0.33, h * 0.028, p, 0.10);
   }
 
-  /// 辮狀礫石河床：寬闊灰白卵石灘、數條交織水道、河岸植被
   void _drawRiver(Canvas canvas, Size size, _SceneryPalette p, Random rng) {
-    const n = 40;
-    final h = size.height;
-    final outline = _riverOutline(size);
-    final bed = outline.bed, left = outline.left, right = outline.right;
+    final w = size.width, h = size.height, unit = size.shortestSide;
+    final bed = Rect.fromLTRB(-w * 0.12, h * 0.45, w * 1.12, h * 1.07);
+    final gravel = _tone(const Color(0xFFA7A597));
+    final paint = Paint();
+    canvas.drawRect(
+      bed,
+      paint
+        ..shader = ui.Gradient.linear(bed.topCenter, bed.bottomCenter, [
+          Color.lerp(p.tree, gravel, 0.58)!,
+          gravel,
+          Color.lerp(gravel, p.darkLand, 0.16)!,
+        ], [0, 0.40, 1]),
+    );
+    paint.shader = null;
 
-    // 河只畫在地平線以下
-    canvas.save();
-    canvas.clipRect(Rect.fromLTRB(0, h * 0.69, size.width, h));
-
-    final gravel = Color.lerp(_tone(const Color(0xFFBDB6A4)), p.land, 0.24)!;
-    canvas.drawPath(
-        bed,
-        Paint()
-          ..shader = ui.Gradient.linear(Offset(0, h * 0.6), Offset(0, h * 0.9), [
-            Color.lerp(gravel, p.haze, 0.45)!,
-            gravel,
-          ]));
-
-    // 卵石
-    final pebLight = Path(), pebDark = Path();
-    for (int i = 0; i < 140; i++) {
-      final t = sqrt(rng.nextDouble());
-      final (pt, nrm, half) = _riverFrame(size, t);
-      final o = pt + nrm * (half * (rng.nextDouble() * 2 - 1) * 0.92);
-      final r = 0.4 + 1.3 * t * rng.nextDouble();
-      (i.isEven ? pebLight : pebDark)
-          .addOval(Rect.fromCircle(center: o, radius: r));
-    }
-    canvas.drawPath(pebLight,
-        Paint()..color = Color.lerp(gravel, Colors.white, 0.35)!.withValues(alpha: 0.6));
-    canvas.drawPath(pebDark,
-        Paint()..color = Color.lerp(gravel, Colors.black, 0.3)!.withValues(alpha: 0.45));
-
-    // 水道
-    final waterPaint = Paint()
-      ..shader = ui.Gradient.linear(Offset(0, h * 0.6), Offset(0, h * 0.9), [
-        Color.lerp(p.water, p.haze, 0.35)!.withValues(alpha: 0.88),
-        p.water.withValues(alpha: 0.95),
-      ]);
-    final highlight = Paint()
-      ..color = Colors.white.withValues(alpha: isNight ? 0.06 : 0.22)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.8;
-
-    for (int ch = 0; ch < 3; ch++) {
-      final l = <Offset>[], r = <Offset>[];
-      final hl = Path();
-      for (int i = 0; i <= n; i++) {
-        final t = i / n;
-        final (_, nrm, _) = _riverFrame(size, t);
-        final c = _channelCenter(size, t, ch);
-        final hw = _channelHalf(size, t, ch);
-        l.add(c + nrm * hw);
-        r.add(c - nrm * hw);
-        final hp = c - nrm * (hw * 0.4);
-        if (i == (n * 0.3).round()) {
-          hl.moveTo(hp.dx, hp.dy);
-        } else if (i > n * 0.3) {
-          hl.lineTo(hp.dx, hp.dy);
-        }
+    final channels = <Path>[];
+    for (int branch = 0; branch < 3; branch++) {
+      final south = <Offset>[], north = <Offset>[];
+      for (int i = 0; i <= 78; i++) {
+        final t = i / 78;
+        final (_, normal, _) = _riverFrame(size, t);
+        final center = _channelCenter(size, t, branch);
+        final baseWidth = _channelHalf(size, t, branch);
+        final half = baseWidth * (1 + 0.15 * sin(i * 0.44 + branch) + 0.08 * sin(i * 1.58));
+        north.add(center + normal * half);
+        south.add(center - normal * half * (1 + 0.12 * cos(i * 0.73)));
       }
-      final chPath = Path()..moveTo(l.first.dx, l.first.dy);
-      for (final o in l.skip(1)) {
-        chPath.lineTo(o.dx, o.dy);
-      }
-      for (final o in r.reversed) {
-        chPath.lineTo(o.dx, o.dy);
-      }
-      chPath.close();
-      canvas.drawPath(chPath, waterPaint);
-      canvas.drawPath(hl, highlight);
+      final channel = Path()..addPolygon([...north, ...south.reversed], true);
+      channels.add(channel);
+      canvas.drawPath(
+        channel,
+        paint
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = unit * 0.021
+          ..color = Color.lerp(gravel, p.water, 0.35)!,
+      );
+      canvas.drawPath(
+        channel,
+        paint
+          ..style = PaintingStyle.fill
+          ..shader = ui.Gradient.linear(
+            Offset(0, h * 0.47), Offset(0, h * 0.76),
+            [Color.lerp(p.water, p.haze, 0.44)!, p.water, Color.lerp(p.water, p.darkLand, 0.24)!],
+            [0, 0.56, 1],
+          ),
+      );
+      paint.shader = null;
     }
 
-    // 河岸植被
-    final bank = Paint()
-      ..color = p.tree.withValues(alpha: 0.55)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..strokeJoin = StrokeJoin.round;
-    for (final side in [left, right]) {
-      final bp = Path()..moveTo(side.first.dx, side.first.dy);
-      for (final o in side.skip(1)) {
-        bp.lineTo(o.dx, o.dy);
-      }
-      canvas.drawPath(bp, bank);
+    // Dry and submerged stones share one distribution, with larger stones close to the viewer.
+    for (int i = 0; i < 1750; i++) {
+      final depth = rng.nextDouble();
+      final point = Offset(w * rng.nextDouble(), h * (0.46 + depth * 0.55));
+      final wet = channels.any((channel) => channel.contains(point));
+      final r = unit * (0.0016 + (0.027 * depth * depth * depth) * rng.nextDouble());
+      final stone = _stone(point, r, r * (0.34 + rng.nextDouble() * 0.34), rng);
+      final color = Color.lerp(p.darkLand, p.haze, 0.20 + 0.62 * rng.nextDouble())!;
+      canvas.drawPath(
+        stone.shift(Offset(0, r * 0.25)),
+        paint..color = p.darkLand.withValues(alpha: wet ? 0.30 : 0.49),
+      );
+      canvas.drawPath(stone, paint..color = wet ? Color.lerp(color, p.water, 0.55)! : color);
     }
 
-    canvas.restore();
+    // The foam follows each channel's current and is interrupted by gravel bars.
+    final foam = Paint()..style = PaintingStyle.stroke..strokeCap = StrokeCap.round;
+    for (int i = 0; i < 245; i++) {
+      final branch = i % 3;
+      final t = 0.03 + rng.nextDouble() * 0.94;
+      final (_, normal, _) = _riverFrame(size, t);
+      final center = _channelCenter(size, t, branch);
+      final half = _channelHalf(size, t, branch);
+      final point = center + normal * ((rng.nextDouble() * 2 - 1) * half * 0.8);
+      final direction = Offset(-normal.dy, normal.dx);
+      final length = unit * (0.003 + t * rng.nextDouble() * 0.029);
+      final end = point + direction * length;
+      final bend = (point + end) / 2 + normal * (length * 0.19);
+      foam
+        ..color = p.light.withValues(alpha: (isNight ? 0.25 : 0.74) * (0.18 + rng.nextDouble() * 0.82))
+        ..strokeWidth = unit * (0.001 + t * 0.003 * rng.nextDouble());
+      canvas.drawPath(
+        Path()..moveTo(point.dx, point.dy)..quadraticBezierTo(bend.dx, bend.dy, end.dx, end.dy),
+        foam,
+      );
+    }
+
+    // Exposed cobbles divide the shallow current and leave short wakes.
+    for (int i = 0; i < 31; i++) {
+      final t = 0.14 + rng.nextDouble() * 0.76;
+      final (_, normal, _) = _riverFrame(size, t);
+      final current = Offset(-normal.dy, normal.dx);
+      final side = i.isEven ? -1 : 1;
+      final point = _channelCenter(size, t, 0) +
+          normal * (_channelHalf(size, t, 0) * side * (0.34 + 0.62 * rng.nextDouble()));
+      final radius = unit * (0.002 + t * (0.004 + 0.009 * rng.nextDouble()));
+      final boulder = _stone(point, radius, radius * 0.59, rng);
+      canvas.drawPath(
+        boulder.shift(Offset(0, radius * 0.28)),
+        paint..color = Color.lerp(p.water, p.darkLand, 0.46)!,
+      );
+      canvas.drawPath(
+        boulder,
+        paint..color = Color.lerp(p.darkLand, gravel, 0.52 + 0.33 * rng.nextDouble())!,
+      );
+      final nose = point + current * radius * 0.92;
+      for (final edge in [-1.0, 1.0]) {
+        final end = nose - current * radius * 1.9 + normal * edge * radius * 0.7;
+        final turn = nose + normal * edge * radius * 0.95;
+        canvas.drawPath(
+          Path()..moveTo(nose.dx, nose.dy)..quadraticBezierTo(turn.dx, turn.dy, end.dx, end.dy),
+          foam
+            ..color = p.light.withValues(alpha: isNight ? 0.15 : 0.62)
+            ..strokeWidth = unit * 0.0018,
+        );
+      }
+    }
+
+    // Larger cobbles sit in the foreground bars rather than floating on top of them.
+    final foreground = Random(seed + 3701);
+    for (int i = 0; i < 105; i++) {
+      final x = foreground.nextDouble();
+      final y = 0.77 + 0.25 * sqrt(foreground.nextDouble());
+      final point = Offset(w * x, h * y);
+      if (channels.any((channel) => channel.contains(point))) continue;
+      final radius = unit * (0.007 + 0.028 * pow((y - 0.74) / 0.28, 2) * foreground.nextDouble());
+      final rock = _stone(point, radius, radius * (0.39 + 0.25 * foreground.nextDouble()), foreground);
+      final bounds = rock.getBounds();
+      final baseTone = Color.lerp(
+        _tone(const Color(0xFF666D69)),
+        gravel,
+        0.17 + foreground.nextDouble() * 0.55,
+      )!;
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: point.translate(radius * 0.10, radius * 0.30),
+          width: radius * 1.91,
+          height: radius * 0.84,
+        ),
+        paint..color = p.darkLand.withValues(alpha: 0.37),
+      );
+      canvas.drawPath(
+        rock,
+        paint
+          ..shader = ui.Gradient.linear(
+            bounds.topLeft,
+            bounds.bottomRight,
+            [
+              Color.lerp(baseTone, p.haze, 0.49)!,
+              baseTone,
+              Color.lerp(baseTone, p.darkLand, 0.57)!,
+            ],
+            [0.12, 0.57, 1],
+          ),
+      );
+      paint.shader = null;
+      if (radius > unit * 0.012) {
+        canvas.save();
+        canvas.clipPath(rock);
+        final vein = Path()
+          ..moveTo(bounds.left, point.dy - radius * 0.16)
+          ..quadraticBezierTo(point.dx, point.dy - radius * 0.35, bounds.right, point.dy);
+        canvas.drawPath(
+          vein,
+          paint
+            ..color = p.haze.withValues(alpha: 0.26)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = unit * 0.0017,
+        );
+        paint.style = PaintingStyle.fill;
+        canvas.restore();
+      }
+    }
+
+    // Rooted grass on exposed gravel, especially along the close bank.
+    for (int i = 0; i < 65; i++) {
+      final x = 0.03 + rng.nextDouble() * 0.95;
+      final y = 0.72 + rng.nextDouble() * 0.28;
+      final point = Offset(w * x, h * y);
+      if (channels.any((channel) => channel.contains(point))) continue;
+      final scale = unit * (0.003 + 0.019 * pow((y - 0.68) / 0.32, 2));
+      for (int blade = -2; blade <= 2; blade++) {
+        final tip = point.translate(blade * scale * 0.40, -scale * (0.5 + rng.nextDouble()));
+        canvas.drawLine(
+          point,
+          tip,
+          foam
+            ..color = Color.lerp(p.tree, p.accent, 0.24 + 0.4 * rng.nextDouble())!
+            ..strokeWidth = unit * 0.0018,
+        );
+      }
+    }
   }
 
   Path _estuaryWater(Size size) => Path()
@@ -1781,7 +1909,7 @@ class _SceneryPainter extends CustomPainter {
       Canvas canvas, Size size, _SceneryPalette p, Path water) {
     final w = size.width, h = size.height;
     final deckY = h * 0.655;
-    final x0 = w * 0.47, x1 = w * 1.03;
+    final x0 = w * 0.37, x1 = w * 0.89;
     final peakY = h * 0.56;
     final ctrlY = 2 * peakY - deckY;
     final ax0 = x0 + (x1 - x0) * 0.05, ax1 = x1 - (x1 - x0) * 0.05;
@@ -1810,8 +1938,39 @@ class _SceneryPainter extends CustomPainter {
     canvas.restore();
 
     final pier = Paint()..color = _tone(const Color(0xFFB7B1A6));
-    canvas.drawRect(Rect.fromLTRB(ax0 - 3, deckY, ax0 + 3, deckY + 9), pier);
-    canvas.drawRect(Rect.fromLTRB(ax1 - 3, deckY, ax1 + 3, deckY + 9), pier);
+    final bank = Paint()..color = Color.lerp(p.land, p.darkLand, 0.28)!;
+    // The approaches belong to the far shore and meet the bridge at deck height.
+    final west = Path()
+      ..moveTo(-w * 0.22, h * 0.633)
+      ..quadraticBezierTo(w * 0.28, h * 0.638, x0, deckY)
+      ..lineTo(x0, h * 0.690)
+      ..quadraticBezierTo(w * 0.11, h * 0.701, -w * 0.22, h * 0.687)
+      ..close();
+    final east = Path()
+      ..moveTo(x1, deckY)
+      ..quadraticBezierTo(w * 0.99, h * 0.637, w * 1.16, h * 0.63)
+      ..lineTo(w * 1.16, h * 0.691)
+      ..quadraticBezierTo(w * 1.01, h * 0.688, x1, h * 0.694)
+      ..close();
+    canvas.drawPath(west, bank);
+    canvas.drawPath(east, bank);
+    final road = Path()
+      ..moveTo(-w * 0.22, h * 0.632)
+      ..quadraticBezierTo(w * 0.28, h * 0.639, x0, deckY)
+      ..lineTo(x1, deckY)
+      ..quadraticBezierTo(w * 0.99, h * 0.636, w * 1.16, h * 0.629);
+    canvas.drawPath(
+      road,
+      Paint()
+        ..color = Color.lerp(p.darkLand, p.haze, 0.36)!
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5,
+    );
+    for (final x in [x0, x1]) {
+      canvas.drawRect(Rect.fromLTRB(x - 3, deckY, x + 3, h * 0.688), pier);
+    }
+    canvas.drawRect(Rect.fromLTRB(ax0 - 2, deckY, ax0 + 2, h * 0.696), pier);
+    canvas.drawRect(Rect.fromLTRB(ax1 - 2, deckY, ax1 + 2, h * 0.696), pier);
 
     final hanger = Paint()
       ..color = red.withValues(alpha: 0.85)
@@ -1851,67 +2010,6 @@ class _SceneryPainter extends CustomPainter {
         canvas.drawCircle(Offset(x, deckY - 2), 0.9, bulb);
       }
     }
-  }
-
-  Path _beachPath(Size size) => Path()
-    ..moveTo(0, size.height * 0.52)
-    ..quadraticBezierTo(
-        size.width * 0.4, size.height * 0.65, size.width * 0.95, size.height)
-    ..lineTo(0, size.height)
-    ..close();
-
-  void _drawCoastBeach(Canvas canvas, Size size, _SceneryPalette p) {
-    final beach = _beachPath(size);
-    final beachRect =
-        Rect.fromLTWH(0, size.height * 0.5, size.width, size.height * 0.5);
-    final sand = _tone(const Color(0xFFC7BBA0));
-    canvas.drawPath(
-        beach,
-        Paint()
-          ..shader =
-              ui.Gradient.linear(beachRect.topCenter, beachRect.bottomCenter, [
-            Color.lerp(sand, p.haze, 0.25)!,
-            Color.lerp(sand, const Color(0xFF9A8460), 0.35)!,
-          ]));
-    canvas.save();
-    canvas.clipPath(beach);
-    final grass = Path();
-    final shoreRandom = Random(seed + 67);
-    for (int i = 0; i < 95; i++) {
-      final depth = 0.6 + 0.4 * shoreRandom.nextDouble();
-      final x = size.width * ((depth - 0.6) * 1.25) * shoreRandom.nextDouble();
-      final y = size.height * depth;
-      if (!beach.contains(Offset(x, y))) continue;
-      final blade = 2 + 8 * (depth - 0.6) * shoreRandom.nextDouble();
-      grass
-        ..moveTo(x - blade * 0.55, y - blade * 0.6)
-        ..quadraticBezierTo(x, y - 2, x, y)
-        ..lineTo(x + blade * 0.4, y - blade);
-    }
-    canvas.drawPath(grass, Paint()
-      ..color = p.land.withValues(alpha: 0.7)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0
-      ..strokeCap = StrokeCap.round);
-    canvas.restore();
-    final edge = Path()
-      ..moveTo(0, size.height * 0.52)
-      ..quadraticBezierTo(
-          size.width * 0.4, size.height * 0.65, size.width * 0.95, size.height);
-    // 濕沙帶
-    canvas.drawPath(
-        edge.shift(const Offset(-3, 3)),
-        Paint()
-          ..color = p.darkLand.withValues(alpha: 0.3)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 6);
-    // 浪花線
-    canvas.drawPath(
-        edge,
-        Paint()
-          ..color = Colors.white.withValues(alpha: isNight ? 0.08 : 0.35)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2);
   }
 
   // ===========================================================================
@@ -1958,51 +2056,86 @@ class _SceneryPainter extends CustomPainter {
       ..strokeWidth = 1.2;
     canvas.drawPath(left, shoulder);
     canvas.drawPath(right, shoulder);
+    canvas.save();
+    canvas.clipPath(road);
+    final wet = Paint();
+    final wetRandom = Random(seed + 81);
+    for (int i = 0; i < 95; i++) {
+      final t = sqrt(wetRandom.nextDouble());
+      final x = w * (_roadCx(t) + _roadHalf(t) * (wetRandom.nextDouble() * 2 - 1));
+      final position = Offset(x, h * _roadY(t));
+      final radius = w * (0.001 + 0.012 * t * t * wetRandom.nextDouble());
+      wet.color = Color.lerp(asphalt, i.isEven ? p.water : p.haze, 0.24 + wetRandom.nextDouble() * 0.30)!;
+      canvas.drawPath(_stone(position, radius, radius * 0.32, wetRandom), wet);
+    }
+    canvas.restore();
   }
 
-  double _valleyRailwayTop(Size size) => size.height * 0.70 + 5;
-
-  /// 鐵路側面：河床兩側是路基，過河段由橋墩支撐。
-  void _drawRailwayTrack(Canvas canvas, Size size, _SceneryPalette p) {
-    final y = _valleyRailwayTop(size);
-    final bed = _riverOutline(size).bed;
-
-    // 橋的範圍：鐵軌和河床重疊的那段
-    double? bx0, bx1;
-    for (double x = 0; x <= size.width; x += 2) {
-      if (bed.contains(Offset(x, y + 3))) {
-        bx0 ??= x;
-        bx1 = x;
-      }
+  void _drawValleyBridge(Canvas canvas, Size size, _SceneryPalette p) {
+    final w = size.width, h = size.height;
+    final left = w * 0.41, right = w * 0.94;
+    final deck = h * 0.449;
+    final soffit = deck + h * 0.012;
+    final concrete = _tone(const Color(0xFFA29E90));
+    final shade = Color.lerp(concrete, p.darkLand, 0.4)!;
+    final paint = Paint();
+    final leftBank = Path()
+      ..moveTo(-w * 0.22, h * 0.438)
+      ..quadraticBezierTo(w * 0.12, h * 0.444, left, deck)
+      ..lineTo(left, h * 0.477)
+      ..quadraticBezierTo(w * 0.08, h * 0.49, -w * 0.22, h * 0.51)
+      ..close();
+    final rightBank = Path()
+      ..moveTo(right, deck)
+      ..quadraticBezierTo(w * 0.97, h * 0.440, w * 1.20, h * 0.430)
+      ..lineTo(w * 1.20, h * 0.51)
+      ..quadraticBezierTo(w * 0.93, h * 0.50, right, h * 0.480)
+      ..close();
+    for (final bank in [leftBank, rightBank]) {
+      canvas.drawPath(bank, paint..color = Color.lerp(p.land, concrete, 0.42)!);
     }
 
-    final roadbed = Paint()
-      ..shader = ui.Gradient.linear(Offset(0, y), Offset(0, y + 7), [
-        _tone(const Color(0xFF807B70)),
-        _tone(const Color(0xFF5E6254)),
-      ]);
-    if (bx0 case final left?) {
-      final a = max(0.0, left - 6);
-      final b = min(size.width, bx1! + 6);
-      canvas.drawRect(Rect.fromLTRB(0, y, a, y + 7), roadbed);
-      canvas.drawRect(Rect.fromLTRB(b, y, size.width, y + 7), roadbed);
+    final approach = Path()
+      ..moveTo(-w * 0.22, h * 0.437)
+      ..quadraticBezierTo(w * 0.12, h * 0.440, left, deck)
+      ..lineTo(right, deck)
+      ..quadraticBezierTo(w * 0.97, h * 0.437, w * 1.20, h * 0.428);
+    canvas.drawPath(
+      approach,
+      paint
+        ..color = shade
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = h * 0.011,
+    );
+    paint.style = PaintingStyle.fill;
 
-      final concrete = _tone(const Color(0xFFB9B4AA));
-      final pier = Paint()..color = Color.lerp(concrete, Colors.black, 0.25)!;
-      final spans = max(2, ((b - a) / 17).ceil());
-      for (int i = 0; i <= spans; i++) {
-        final x = a + (b - a) * i / spans;
-        canvas.drawRect(
-            Rect.fromLTRB(x - 1.5, y + 6, x + 1.5, y + 15), pier);
-      }
-      canvas.drawRect(Rect.fromLTRB(a, y, b, y + 7), Paint()..color = concrete);
+    for (final x in [left, right]) {
       canvas.drawRect(
-          Rect.fromLTRB(a, y + 5, b, y + 7),
-          Paint()
-            ..color = Color.lerp(concrete, Colors.black, 0.28)!);
-    } else {
-      canvas.drawRect(Rect.fromLTRB(0, y, size.width, y + 7), roadbed);
+        Rect.fromCenter(
+          center: Offset(x, (soffit + h * 0.480) / 2),
+          width: w * 0.023,
+          height: h * 0.480 - soffit,
+        ),
+        paint..color = shade,
+      );
     }
+    for (final position in [0.54, 0.67, 0.80]) {
+      final x = w * position;
+      final base = h * 0.493;
+      canvas.drawRect(
+        Rect.fromLTRB(x - w * 0.004, soffit, x + w * 0.004, base),
+        paint..color = shade,
+      );
+      canvas.drawRect(
+        Rect.fromLTRB(x - w * 0.006, base - h * 0.005, x + w * 0.006, base),
+        paint,
+      );
+    }
+    canvas.drawRect(Rect.fromLTRB(left, deck, right, soffit), paint..color = shade);
+    canvas.drawRect(
+      Rect.fromLTRB(left, deck - h * 0.006, right, deck + h * 0.002),
+      paint..color = concrete,
+    );
   }
 
   /// 貓空纜車：纜線、塔架、站房
@@ -2045,54 +2178,6 @@ class _SceneryPainter extends CustomPainter {
           ..color = isNight
               ? p.light.withValues(alpha: 0.85)
               : _tone(const Color(0xFF7D93A3)));
-  }
-
-  /// 白色燈塔（南端岬角意象）
-  void _drawLighthouse(Canvas canvas, Size size, _SceneryPalette p) {
-    final b = _lhBase(size);
-    const s = _lhScale;
-    final white = _tone(const Color(0xFFF4F2EC));
-    final dark = _tone(const Color(0xFF3B3F44));
-
-    canvas.drawRect(Rect.fromLTWH(b.dx - 2 * s, b.dy - 5 * s, 13 * s, 5 * s),
-        Paint()..color = white);
-    canvas.drawRect(Rect.fromLTWH(b.dx - 2.5 * s, b.dy - 6 * s, 14 * s, 1.2 * s),
-        Paint()..color = dark);
-
-    final towerTop = b.dy - 22 * s;
-    final tower = Path()
-      ..moveTo(b.dx - 3.6 * s, b.dy)
-      ..lineTo(b.dx + 3.6 * s, b.dy)
-      ..lineTo(b.dx + 2.4 * s, towerTop)
-      ..lineTo(b.dx - 2.4 * s, towerTop)
-      ..close();
-    canvas.drawPath(tower, Paint()..color = white);
-    canvas.drawPath(
-        tower,
-        Paint()
-          ..shader = ui.Gradient.linear(
-              Offset(b.dx - 3.6 * s, 0), Offset(b.dx + 3.6 * s, 0), [
-            Colors.white.withValues(alpha: 0),
-            Colors.black.withValues(alpha: 0.15),
-          ]));
-    canvas.drawRect(
-        Rect.fromLTRB(b.dx - 3.4 * s, towerTop - 0.6 * s, b.dx + 3.4 * s,
-            towerTop + 0.6 * s),
-        Paint()..color = dark);
-    canvas.drawRect(
-        Rect.fromLTRB(b.dx - 2 * s, towerTop - 4.5 * s, b.dx + 2 * s,
-            towerTop - 0.6 * s),
-        Paint()
-          ..color = (isNight || isEvening)
-              ? p.light
-              : _tone(const Color(0xFF9FB4BF)));
-    canvas.drawPath(
-        Path()
-          ..moveTo(b.dx - 2.4 * s, towerTop - 4.5 * s)
-          ..quadraticBezierTo(
-              b.dx, towerTop - 8 * s, b.dx + 2.4 * s, towerTop - 4.5 * s)
-          ..close(),
-        Paint()..color = dark);
   }
 
   void _drawWindTurbinePylons(Canvas canvas, Size size, _SceneryPalette p) {
@@ -2654,52 +2739,6 @@ class _SceneryPainter extends CustomPainter {
   // 植物與動物
   // ===========================================================================
 
-  void _drawPalm(Canvas canvas, _SceneryPalette p, Random rng, Offset base,
-      double scale) {
-    final trunk = Paint()
-      ..color = p.village.withValues(alpha: 0.8)
-      ..strokeWidth = 1.8 * scale
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    final frond = Paint()
-      ..color = p.tree.withValues(alpha: 0.85)
-      ..strokeWidth = 1.6 * scale
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    final h = (40 + rng.nextDouble() * 14) * scale;
-    final sway = (rng.nextDouble() - 0.5) * 10 * scale;
-    final top = Offset(base.dx + sway, base.dy - h);
-
-    canvas.drawPath(
-        Path()
-          ..moveTo(base.dx, base.dy)
-          ..quadraticBezierTo(
-              base.dx + sway * 0.4, base.dy - h * 0.6, top.dx, top.dy),
-        trunk);
-    for (int i = 0; i < 7; i++) {
-      final dir = -1.0 + 2.0 * (i / 6);
-      final len = (10 + rng.nextDouble() * 3) * scale;
-      final end =
-          Offset(top.dx + dir * len, top.dy + dir.abs() * 6 * scale - 2 * scale);
-      final ctrl = Offset(top.dx + dir * len * 0.5, top.dy - 7 * scale);
-      canvas.drawPath(
-          Path()
-            ..moveTo(top.dx, top.dy)
-            ..quadraticBezierTo(ctrl.dx, ctrl.dy, end.dx, end.dy),
-          frond);
-    }
-  }
-
-  void _drawPalmTrees(Canvas canvas, _SceneryPalette p, Random rng,
-      {required int count, required double y, required double spread}) {
-    for (int i = 0; i < count; i++) {
-      final x = spread * (0.1 + rng.nextDouble() * 0.9);
-      _drawPalm(canvas, p, rng, Offset(x, y + rng.nextDouble() * 10),
-          1.2 + rng.nextDouble() * 0.5);
-    }
-  }
-
   void _drawBamboo(Canvas canvas, _SceneryPalette p, Random rng, Offset pos,
       double scale) {
     final stemPaint = Paint()
@@ -2791,71 +2830,6 @@ class _SceneryPainter extends CustomPainter {
   // ===========================================================================
   // 動態元素
   // ===========================================================================
-
-  /// 台鐵區間車：縮到遠景比例，全寬行駛（含過橋）
-  void _drawTrain(Canvas canvas, Size size, _SceneryPalette p, double anim) {
-    const s = 0.6;
-    const len = 125 * s;
-    final trainX = -len + ((anim * 3) % 1.0) * (size.width + len * 2);
-    final y = _valleyRailwayTop(size);
-    _drawTrainBody(canvas, p, trainX, y, s);
-  }
-
-  void _drawTrainBody(
-      Canvas canvas, _SceneryPalette p, double trainX, double y, double s) {
-    final wheels = Paint()..color = _tone(const Color(0xFF424747));
-    for (final axle in [14, 22, 103, 111]) {
-      canvas.drawCircle(Offset(trainX + axle * s, y - 2.5 * s), 2.5 * s,
-          wheels);
-    }
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(
-            Rect.fromLTWH(trainX, y - 22 * s, 125 * s, 18 * s),
-            Radius.circular(3 * s)),
-        Paint()
-          ..color = (isNight ? const Color(0xFF9AA4AC) : const Color(0xFFE8ECEF))
-              .withValues(alpha: isNight ? 0.55 : 0.92));
-    canvas.drawRect(
-        Rect.fromLTWH(trainX, y - 9 * s, 125 * s, 3.5 * s),
-        Paint()
-          ..color =
-              const Color(0xFF2E5FA3).withValues(alpha: isNight ? 0.5 : 0.9));
-    final winPaint = Paint()
-      ..color = isNight
-          ? p.light.withValues(alpha: 0.85)
-          : const Color(0xFF3A4E5C).withValues(alpha: 0.6);
-    for (int i = 0; i < 5; i++) {
-      canvas.drawRect(
-          Rect.fromLTWH(trainX + (8 + i * 22) * s, y - 18 * s, 12 * s, 7 * s),
-          winPaint);
-    }
-  }
-
-  void _drawWaves(Canvas canvas, Size size, _SceneryPalette p, double anim) {
-    final wavePaint = Paint()
-      ..color = Colors.white.withValues(alpha: isNight ? 0.08 : 0.16)
-      ..strokeWidth = 1.5
-      ..style = PaintingStyle.stroke;
-
-    final sea = Path()
-      ..fillType = PathFillType.evenOdd
-      ..addRect(Offset.zero & size)
-      ..addPath(_beachPath(size), Offset.zero);
-    canvas.save();
-    canvas.clipPath(sea);
-
-    final shift = anim * 2 * pi;
-    for (int r = 0; r < 5; r++) {
-      final waveY = size.height * (0.66 + r * 0.065);
-      final path = Path()..moveTo(0, waveY);
-      for (int i = 0; i <= 10; i++) {
-        final x = i * size.width / 10;
-        path.lineTo(x, waveY + sin(x * 0.018 + shift + r) * 4);
-      }
-      canvas.drawPath(path, wavePaint);
-    }
-    canvas.restore();
-  }
 
   void _drawWaterShimmer(
       Canvas canvas, Size size, _SceneryPalette p, double anim) {
@@ -2968,87 +2942,6 @@ class _SceneryPainter extends CustomPainter {
   }
 
   /// 鹿野熱氣球
-  void _drawBalloons(Canvas canvas, Size size, _SceneryPalette p, double anim) {
-    final rng = Random(seed + 911);
-    const schemes = [
-      [Color(0xFFE2463A), Color(0xFFF4C542), Color(0xFFF08A2C)],
-      [Color(0xFF2F7DD1), Color(0xFFF4F1EA), Color(0xFF35B3A6)],
-      [Color(0xFF4FA35B), Color(0xFFF4D35E), Color(0xFFF4F1EA)],
-      [Color(0xFF8E5BC4), Color(0xFFF07FAE), Color(0xFFF4F1EA)],
-    ];
-    for (int i = 0; i < 3; i++) {
-      final r = 9 + rng.nextDouble() * 8;
-      final x0 = size.width * (0.2 + rng.nextDouble() * 0.65);
-      final off = rng.nextDouble();
-      final scheme = schemes[rng.nextInt(schemes.length)];
-      final ph = (anim + off) % 1.0;
-      final fade = ph < 0.12 ? ph / 0.12 : (ph > 0.85 ? (1 - ph) / 0.15 : 1.0);
-      final x = x0 + ph * 30 + sin(anim * 2 * pi * 3 + i) * 3;
-      final y = size.height * (0.54 - 0.32 * ph) + sin(anim * 2 * pi * 4 + i * 1.3) * 2;
-      _drawBalloon(canvas, p, Offset(x, y), r, scheme, fade, anim, i);
-    }
-  }
-
-  void _drawBalloon(Canvas canvas, _SceneryPalette p, Offset c, double r,
-      List<Color> scheme, double a, double anim, int i) {
-    final x = c.dx, y = c.dy;
-    final env = Path()
-      ..moveTo(x - r * 0.98, y + r * 0.2)
-      ..cubicTo(x - r * 1.0, y - r * 1.3, x + r * 1.0, y - r * 1.3, x + r * 0.98,
-          y + r * 0.2)
-      ..cubicTo(x + r * 0.9, y + r * 0.75, x + r * 0.35, y + r * 1.2,
-          x + r * 0.28, y + r * 1.45)
-      ..lineTo(x - r * 0.28, y + r * 1.45)
-      ..cubicTo(x - r * 0.35, y + r * 1.2, x - r * 0.9, y + r * 0.75,
-          x - r * 0.98, y + r * 0.2)
-      ..close();
-    final bounds = Rect.fromLTRB(x - r, y - r * 1.3, x + r, y + r * 1.5);
-
-    canvas.save();
-    canvas.clipPath(env);
-    canvas.drawRect(bounds, Paint()..color = _tone(scheme[0]).withValues(alpha: a));
-    final gore = Paint()..color = _tone(scheme[1]).withValues(alpha: a);
-    for (int g = -3; g <= 3; g += 2) {
-      canvas.drawRect(
-          Rect.fromLTWH(x + g * r * 0.3 - r * 0.14, y - r * 1.3, r * 0.28, r * 2.8),
-          gore);
-    }
-    canvas.drawRect(Rect.fromLTWH(x - r, y + r * 0.35, 2 * r, r * 0.2),
-        Paint()..color = _tone(scheme[2]).withValues(alpha: a));
-    canvas.drawRect(
-        bounds,
-        Paint()
-          ..shader = ui.Gradient.radial(
-              Offset(x - r * 0.35, y - r * 0.5), r * 1.6, [
-            Colors.white.withValues(alpha: 0.28 * a),
-            Colors.black.withValues(alpha: 0.22 * a),
-          ]));
-    if (isNight) {
-      final flicker = 0.6 + 0.4 * sin(anim * 2 * pi * 30 + i);
-      canvas.drawCircle(Offset(x, y + r * 0.4), r * 1.2,
-          Paint()..color = p.light.withValues(alpha: 0.45 * flicker * a));
-    }
-    canvas.restore();
-
-    final rope = Paint()
-      ..color = _tone(const Color(0xFF5A4A3A)).withValues(alpha: a)
-      ..strokeWidth = 0.6;
-    canvas.drawLine(Offset(x - r * 0.28, y + r * 1.45),
-        Offset(x - r * 0.18, y + r * 1.8), rope);
-    canvas.drawLine(Offset(x + r * 0.28, y + r * 1.45),
-        Offset(x + r * 0.18, y + r * 1.8), rope);
-    canvas.drawRect(Rect.fromLTWH(x - r * 0.2, y + r * 1.8, r * 0.4, r * 0.3),
-        Paint()..color = _tone(const Color(0xFF8A5A34)).withValues(alpha: a));
-    if (isNight || isMorning) {
-      canvas.drawCircle(
-          Offset(x, y + r * 1.6),
-          r * 0.12,
-          Paint()
-            ..color = const Color(0xFFFFC24A)
-                .withValues(alpha: a * (0.5 + 0.5 * sin(anim * 2 * pi * 40 + i))));
-    }
-  }
-
   /// 纜車車廂
   void _drawGondolaCabins(
       Canvas canvas, Size size, _SceneryPalette p, double anim) {
@@ -3076,28 +2969,6 @@ class _SceneryPainter extends CustomPainter {
                 ? p.light.withValues(alpha: 0.9)
                 : Colors.white.withValues(alpha: 0.6));
     }
-  }
-
-  void _drawLighthouseBeam(
-      Canvas canvas, Size size, _SceneryPalette p, double anim) {
-    if (!(isNight || isEvening)) return;
-    final lamp = _lhLamp(size);
-    final ang = 0.05 + sin(anim * 2 * pi * 5) * 0.35;
-    final len = size.width * 0.7;
-    const spread = 0.06;
-    final tip = lamp + Offset(cos(ang), sin(ang)) * len;
-    canvas.drawPath(
-        Path()
-          ..moveTo(lamp.dx, lamp.dy)
-          ..lineTo(lamp.dx + cos(ang - spread) * len, lamp.dy + sin(ang - spread) * len)
-          ..lineTo(lamp.dx + cos(ang + spread) * len, lamp.dy + sin(ang + spread) * len)
-          ..close(),
-        Paint()
-          ..shader = ui.Gradient.linear(lamp, tip, [
-            p.light.withValues(alpha: 0.3),
-            p.light.withValues(alpha: 0),
-          ]));
-    canvas.drawCircle(lamp, 6, Paint()..color = p.light.withValues(alpha: 0.35));
   }
 
   void _drawSkyLanterns(
