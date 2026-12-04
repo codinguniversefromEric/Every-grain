@@ -1106,8 +1106,8 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
     }
 
     // Trace the annotated right edge in image coordinates, then derive the lane width.
-    const laneStart = Offset(0.559, 0.414);
-    const laneBend = Offset(0.431, 0.563);
+    const laneStart = Offset(0.402, 0.555);
+    const laneBend = Offset(0.452, 0.617);
     const laneEnd = Offset(0.665, 1.015);
     double bendX(double start, double controlA, double controlB, double end, double t) {
       final v = 1 - t;
@@ -1120,10 +1120,10 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
     double pathEdge(double y) {
       if (y <= laneBend.dy) {
         final t = ((y - laneStart.dy) / (laneBend.dy - laneStart.dy)).clamp(0.0, 1.0);
-        return bendX(laneStart.dx, 0.487, 0.431, laneBend.dx, t);
+        return bendX(laneStart.dx, 0.419, 0.435, laneBend.dx, t);
       }
       final t = ((y - laneBend.dy) / (laneEnd.dy - laneBend.dy)).clamp(0.0, 1.0);
-      return bendX(laneBend.dx, 0.431, 0.625, laneEnd.dx, t);
+      return bendX(laneBend.dx, 0.544, 0.629, laneEnd.dx, t);
     }
 
     final grade = Path()
@@ -1185,7 +1185,7 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
 
     Offset laneEdge(double t, {required bool left}) {
       final y = laneStart.dy + (laneEnd.dy - laneStart.dy) * t;
-      final width = left ? 0.382 * pow(t, 1.78) : 0.0;
+      final width = left ? 0.382 * pow(t, 1.28) : 0.0;
       return Offset(w * (pathEdge(y) - width), h * y);
     }
 
@@ -1194,30 +1194,6 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
         for (int i = 0; i <= 60; i++) laneEdge(i / 60, left: false),
         for (int i = 60; i > 0; i--) laneEdge(i / 60, left: true),
       ], true);
-    // Allocate the path and its shoulders before painting any terrace.
-    final pathCut = Path()
-      ..addPolygon([
-        for (int i = 0; i <= 60; i++)
-          laneEdge(i / 60, left: false).translate(
-            w * (0.004 + 0.014 * i / 60), 0,
-          ),
-        for (int i = 60; i >= 0; i--)
-          laneEdge(i / 60, left: true).translate(
-            -w * (0.004 + 0.007 * i / 60), 0,
-          ),
-      ], true);
-    canvas.drawPath(
-      pathCut,
-      paint..color = Color.lerp(wetTurf, p.darkLand, 0.25)!,
-    );
-    final terraceMask = Path.combine(
-      PathOperation.difference,
-      Path()..addRect(Offset.zero & size),
-      pathCut,
-    );
-    canvas.save();
-    canvas.clipPath(terraceMask);
-
     // Upper plots continue around the hillside behind the lane's vanishing point.
     const upperEdges = [
       (Offset(0.23, 0.307), Offset(0.34, 0.336), Offset(0.47, 0.375)),
@@ -1526,8 +1502,6 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       ..close();
     canvas.drawPath(farBank, paint..color = Color.lerp(wetTurf, p.land, 0.34)!);
 
-    canvas.restore();
-
     final concrete = _tone(const Color(0xFF727971));
     canvas.drawPath(
       lane,
@@ -1588,6 +1562,29 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
         ..color = Color.lerp(p.tree, p.accent, 0.28)!
         ..style = PaintingStyle.stroke
         ..strokeWidth = max(0.6, scale * 1.05),
+    );
+    paint.style = PaintingStyle.fill;
+
+    // Distant grass obscures the place where the narrow path turns behind the wall.
+    final bendGrass = Path();
+    final bendRandom = Random(seed + 603);
+    for (int i = 0; i < 96; i++) {
+      final t = bendRandom.nextDouble();
+      final x = 0.388 + 0.070 * t;
+      final y = 0.546 + 0.024 * sin(t * pi) + bendRandom.nextDouble() * 0.029;
+      final root = Offset(w * x, h * y);
+      final blade = scale * (3 + bendRandom.nextDouble() * 10) * (0.62 + 0.38 * sin(t * pi));
+      final lean = (bendRandom.nextDouble() - 0.5) * blade;
+      bendGrass
+        ..moveTo(root.dx, root.dy)
+        ..relativeQuadraticBezierTo(lean * 0.16, -blade * 0.53, lean, -blade);
+    }
+    canvas.drawPath(
+      bendGrass,
+      paint
+        ..color = Color.lerp(p.tree, p.accent, 0.25)!
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = max(0.65, scale),
     );
     paint.style = PaintingStyle.fill;
 
