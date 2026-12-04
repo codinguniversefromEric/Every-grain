@@ -598,17 +598,7 @@ class _SceneryPainter extends CustomPainter {
             forested: true);
         _drawMistBand(canvas, size, h * 0.62, 30, p, 0.10);
       case LandscapeVariant.northTerraces:
-        final distantBlue = Color.lerp(p.farMountain, p.haze, 0.32)!;
-        final middleGreen = Color.lerp(p.nearMountain, p.farMountain, 0.57)!;
-        _drawRollingHills(canvas, size, p, distantBlue, 0.63, h * 0.285,
-            h * 0.115, rng);
-        _drawMistBand(canvas, size, h * 0.33, h * 0.059, p, 0.27);
-        _drawRollingHills(canvas, size, p, middleGreen, 0.72, h * 0.365,
-            h * 0.13, rng, forested: true);
-        _drawMistBand(canvas, size, h * 0.407, h * 0.05, p, 0.31);
-        _drawRollingHills(canvas, size, p, p.nearMountain, 0.58, h * 0.452,
-            h * 0.075, rng, forested: true);
-        _drawMistBand(canvas, size, h * 0.46, h * 0.035, p, 0.18);
+        _drawShimenValley(canvas, size, p);
       case LandscapeVariant.eastFoothills:
         _drawMountain(canvas, size, p, p.farMountain, 0.4, h * 0.35, h * 0.65,
             45, 6, 1.2, rng);
@@ -1590,6 +1580,98 @@ class _SceneryPainter extends CustomPainter {
         ..strokeWidth = 0.75
         ..strokeCap = StrokeCap.round,
     );
+  }
+
+  void _drawShimenValley(Canvas canvas, Size size, _SceneryPalette p) {
+    final w = size.width, h = size.height;
+    final rng = Random(2963);
+    final paint = Paint();
+    final layers = [
+      (
+        [0.280, 0.275, 0.267, 0.251, 0.276, 0.263, 0.248, 0.238, 0.250],
+        _tone(const Color(0xFF607978)),
+        0.14,
+      ),
+      (
+        [0.238, 0.250, 0.277, 0.331, 0.387, 0.384, 0.329, 0.305, 0.277],
+        _tone(const Color(0xFF4C6557)),
+        0.22,
+      ),
+      (
+        [0.339, 0.333, 0.347, 0.359, 0.403, 0.419, 0.397, 0.447, 0.493],
+        _tone(const Color(0xFF3B5B42)),
+        0.29,
+      ),
+    ];
+    for (final (heights, color, grain) in layers) {
+      double crest(double x) {
+        final position = x.clamp(0.0, 1.0) * (heights.length - 1);
+        final i = min(position.floor(), heights.length - 2);
+        final t = position - i;
+        final eased = t * t * (3 - 2 * t);
+        return ui.lerpDouble(heights[i], heights[i + 1], eased)! +
+            sin(x * 139) * 0.0021 + sin(x * 61) * 0.0037;
+      }
+
+      final hill = Path()..moveTo(0, h * crest(0));
+      for (int i = 1; i <= 160; i++) {
+        final x = i / 160;
+        hill.lineTo(w * x, h * crest(x));
+      }
+      hill
+        ..lineTo(w, h * 0.64)
+        ..lineTo(0, h * 0.64)
+        ..close();
+      canvas.drawPath(
+        hill,
+        paint
+          ..color = const Color(0xFFFFFFFF)
+          ..shader = ui.Gradient.linear(
+            Offset(0, h * 0.23), Offset(w * 0.22, h * 0.54),
+            [Color.lerp(color, p.haze, 0.15)!, color, Color.lerp(color, p.tree, 0.38)!],
+            [0, 0.43, 1],
+          ),
+      );
+      paint.shader = null;
+      canvas.save();
+      canvas.clipPath(hill);
+      for (int i = 0; i < 1270; i++) {
+        final x = rng.nextDouble();
+        final slope = rng.nextDouble();
+        final y = crest(x) + slope * (0.56 - crest(x));
+        final radius = min(w, h) * (0.0014 + grain * 0.016 * slope) *
+            (0.60 + rng.nextDouble());
+        final canopy = Path()
+          ..addOval(Rect.fromCenter(
+            center: Offset(w * x, h * y),
+            width: radius * 2.6, height: radius * 1.50,
+          ));
+        final tone = Color.lerp(
+          color, i.isEven ? p.haze : p.darkLand, rng.nextDouble() * grain,
+        )!;
+        canvas.drawPath(canopy, paint..color = tone.withValues(alpha: 0.66));
+      }
+      canvas.restore();
+      if (grain < 0.29) {
+        final fogY = h * (grain < 0.2 ? 0.306 : 0.376);
+        final fog = Rect.fromLTRB(w * 0.36, fogY - h * 0.037, w * 1.06, fogY + h * 0.039);
+        canvas.save();
+        canvas.translate(fog.center.dx, fog.center.dy);
+        canvas.scale(fog.width / 2, fog.height / 2);
+        canvas.drawCircle(
+          Offset.zero,
+          1,
+          paint
+            ..color = const Color(0xFFFFFFFF)
+            ..shader = ui.Gradient.radial(
+              Offset.zero, 1,
+              [p.haze.withValues(alpha: isNight ? 0.16 : 0.47), p.haze.withValues(alpha: 0)],
+            ),
+        );
+        canvas.restore();
+        paint.shader = null;
+      }
+    }
   }
 
   void _drawDajiaSlopes(Canvas canvas, Size size, _SceneryPalette p, Random rng) {

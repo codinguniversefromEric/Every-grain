@@ -1108,7 +1108,7 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
     const laneStart = Offset(0.376, 0.438);
     const laneLeftMiddle = Offset(0.382, 0.719);
     const laneLeftEnd = Offset(0.282, 1.015);
-    const laneRightEnd = Offset(0.752, 1.015);
+    const laneRightEnd = Offset(0.775, 1.015);
     double laneRightX(double t) {
       final v = 1 - t;
       return laneStart.dx * v * v * v +
@@ -1248,7 +1248,7 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       lowerPaddy.lineTo(w * pathEdge(y), h * y);
     }
     lowerPaddy.close();
-    final flooded = Color.lerp(Color.lerp(p.water, p.haze, 0.52), p.land, 0.16)!;
+    final flooded = Color.lerp(_tone(const Color(0xFF99ABAD)), p.haze, 0.19)!;
     canvas.drawPath(
       lowerPaddy,
       paint..shader = ui.Gradient.linear(
