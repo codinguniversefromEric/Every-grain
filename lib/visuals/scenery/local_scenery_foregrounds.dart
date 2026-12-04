@@ -1107,9 +1107,9 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
 
     const laneStart = Offset(0.376, 0.438);
     const laneLeftMiddle = Offset(0.382, 0.719);
-    const laneRightMiddle = Offset(0.565, 0.719);
+    const laneRightMiddle = Offset(0.574, 0.719);
     const laneLeftEnd = Offset(0.282, 1.015);
-    const laneRightEnd = Offset(0.633, 1.015);
+    const laneRightEnd = Offset(0.752, 1.015);
     double pathEdge(double y) => trace(
       laneStart, laneRightMiddle, laneRightEnd,
       ((y - laneStart.dy) / (laneRightEnd.dy - laneStart.dy)).clamp(0.0, 1.0),
@@ -1299,11 +1299,14 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       final (left, middle, right, spread, rise) = foregroundEdges[tier];
       final curved = tier == foregroundEdges.length - 1;
       Offset crown(double t) => trace(left, middle, right, t);
+      // The ends of the middle retaining walls are buried in the hillside.
+      double exposed(double t) =>
+          1 - Curves.easeIn.transform(((t - 0.74) / 0.26).clamp(0.0, 1.0));
       Offset toe(double t) => curved
           ? curvedToe(t)
-          : crown(t).translate(0, h * rise);
+          : crown(t).translate(0, h * rise * exposed(t));
       Offset edge(double t, double shift) {
-        final extent = curved ? 0.15 + 0.85 * Curves.easeOut.transform(t) : 1.0;
+        final extent = curved ? 0.15 + 0.85 * Curves.easeOut.transform(t) : exposed(t);
         return crown(t).translate(0, h * (shift - spread) * extent);
       }
 
@@ -1335,12 +1338,12 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       if (curved) {
         // The rear leg of the curved wall returns uphill and joins the next tier.
         Offset returnCrown(double t) => trace(
-          left, const Offset(0.729, 0.572), const Offset(0.863, 0.552), t,
+          left, const Offset(0.730, 0.563), const Offset(0.875, 0.544), t,
         );
         Offset returnToe(double t) => trace(
           const Offset(0.652, 0.652),
-          const Offset(0.718, 0.618),
-          const Offset(0.863, 0.569),
+          const Offset(0.722, 0.609),
+          const Offset(0.875, 0.550),
           t,
         );
         final returnFace = Path()
@@ -1483,20 +1486,62 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
     }
     canvas.restore();
 
-    final wall = Path()
-      ..moveTo(0, h * 0.324)
-      ..cubicTo(w * 0.13, h * 0.33, w * 0.30, h * 0.387, w * 0.367, h * 0.422)
-      ..cubicTo(w * 0.41, h * 0.56, w * 0.375, h * 0.77, w * 0.25, h)
+    final verge = Path()
+      ..addPolygon([
+        for (int i = 17; i <= 60; i++) laneEdge(i / 60, left: false),
+        for (int i = 60; i >= 17; i--)
+          laneEdge(i / 60, left: false).translate(w * (0.005 + 0.029 * pow(i / 60, 2)), 0),
+      ], true);
+    canvas.drawPath(verge, paint..color = Color.lerp(wetTurf, p.land, 0.36)!);
+    final grass = Path();
+    for (int i = 0; i < 135; i++) {
+      final t = 0.29 + rng.nextDouble() * 0.71;
+      final root = laneEdge(t, left: false).translate(w * t * rng.nextDouble() * 0.031, 0);
+      final height = scale * (1.5 + 9 * t * t) * (0.5 + rng.nextDouble());
+      final sway = (rng.nextDouble() - 0.5) * height;
+      grass
+        ..moveTo(root.dx, root.dy)
+        ..relativeQuadraticBezierTo(sway * 0.2, -height * 0.55, sway, -height);
+    }
+    canvas.drawPath(
+      grass,
+      paint
+        ..color = Color.lerp(p.tree, p.accent, 0.28)!
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = max(0.6, scale * 1.05),
+    );
+    paint.style = PaintingStyle.fill;
+
+    // The grassy shoulder is behind the wall crown, with a steep drop to the lane.
+    final crown = Path()
+      ..moveTo(0, h * 0.352)
+      ..cubicTo(w * 0.11, h * 0.359, w * 0.25, h * 0.363, w * 0.344, h * 0.385);
+    final shoulder = Path.from(crown)
+      ..cubicTo(w * 0.252, h * 0.268, w * 0.099, h * 0.187, 0, h * 0.176)
+      ..close();
+    canvas.drawPath(
+      shoulder,
+      paint
+        ..color = const Color(0xFFFFFFFF)
+        ..shader = ui.Gradient.linear(
+          Offset(w * 0.15, h * 0.20), Offset(w * 0.15, h * 0.38),
+          [Color.lerp(p.nearMountain, p.tree, 0.36)!, wetTurf],
+        ),
+    );
+    paint.shader = null;
+    final wall = Path.from(crown)
+      ..cubicTo(w * 0.378, h * 0.46, w * 0.39, h * 0.64, w * 0.392, h * 0.725)
+      ..cubicTo(w * 0.375, h * 0.81, w * 0.309, h * 0.947, w * 0.271, h)
       ..lineTo(0, h)
       ..close();
-    canvas.drawPath(wall, Paint()..color = _tone(const Color(0xFF535950)));
+    canvas.drawPath(wall, paint..color = _tone(const Color(0xFF535950)));
     canvas.save();
     canvas.clipPath(wall);
     for (int row = 0; row < (h * 0.72 / (scale * 13)).ceil(); row++) {
       final step = (20 + row * 0.65) * scale;
       for (double x = -step; x < w * 0.42; x += step) {
         final cx = x + step * (row.isEven ? 0.28 : 0.72) + (rng.nextDouble() - 0.5) * step * 0.29;
-        final y = h * (0.32 + 0.24 * cx / w) + row * scale * 13 + (rng.nextDouble() - 0.5) * scale * 4;
+        final y = h * (0.35 + 0.12 * cx / w) + row * scale * 13 + (rng.nextDouble() - 0.5) * scale * 4;
         final stone = _stone(
           Offset(cx, y),
           step * (0.43 + rng.nextDouble() * 0.20),
@@ -1525,11 +1570,8 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       }
     }
     canvas.restore();
-    final lip = Path()
-      ..moveTo(0, h * 0.324)
-      ..cubicTo(w * 0.13, h * 0.33, w * 0.30, h * 0.387, w * 0.367, h * 0.422);
     canvas.drawPath(
-      lip,
+      crown,
       Paint()
         ..color = p.land
         ..style = PaintingStyle.stroke
