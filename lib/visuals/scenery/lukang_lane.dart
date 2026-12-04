@@ -1,0 +1,430 @@
+import 'dart:math';
+
+import 'package:flutter/widgets.dart';
+
+/// An illustrated study of the lane beneath Lukang's Shiyi Building.
+class LukangLane extends StatefulWidget {
+  const LukangLane({super.key, this.interactive = false});
+
+  final bool interactive;
+
+  @override
+  State<LukangLane> createState() => _LukangLaneState();
+}
+
+class _LukangLaneState extends State<LukangLane> {
+  bool _lampOn = false;
+
+  void _toggleLamp() => setState(() => _lampOn = !_lampOn);
+
+  @override
+  Widget build(BuildContext context) {
+    return FittedBox(
+      fit: BoxFit.contain,
+      child: SizedBox(
+        width: 960,
+        height: 540,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            CustomPaint(painter: _LukangLanePainter(lampOn: _lampOn)),
+            if (widget.interactive)
+              Positioned(
+                left: 594,
+                top: 139,
+                width: 54,
+                height: 54,
+                child: Semantics(
+                  button: true,
+                  toggled: _lampOn,
+                  label: '切換門燈',
+                  onTap: _toggleLamp,
+                  child: GestureDetector(
+                    excludeFromSemantics: true,
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _toggleLamp,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LukangLanePainter extends CustomPainter {
+  const _LukangLanePainter({required this.lampOn});
+
+  final bool lampOn;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final bounds = Offset.zero & size;
+    final paint = Paint();
+    final rng = Random(1947);
+    Offset point(double x, double y) => Offset(w * x, h * y);
+    Path polygon(List<Offset> points) => Path()..addPolygon(points, true);
+
+    void plane(List<Offset> points, Color color) {
+      canvas.drawPath(polygon(points), paint..color = color);
+    }
+
+    void masonry(
+      Offset topLeft,
+      Offset topRight,
+      Offset bottomRight,
+      Offset bottomLeft, {
+      required Color mortar,
+      required Color brick,
+      required int courses,
+      required int columns,
+      bool paving = false,
+    }) {
+      Offset at(double x, double y) {
+        final depth = paving ? y * y * (0.34 + 0.66 * y) : y;
+        final a = Offset.lerp(topLeft, bottomLeft, depth)!;
+        final b = Offset.lerp(topRight, bottomRight, depth)!;
+        return Offset.lerp(a, b, x)!;
+      }
+
+      final shape = polygon([topLeft, topRight, bottomRight, bottomLeft]);
+      canvas.drawPath(shape, paint..color = mortar);
+      canvas.save();
+      canvas.clipPath(shape);
+      for (int row = 0; row < courses; row++) {
+        final y = row / courses;
+        final end = (row + 0.94) / courses;
+        for (int column = -1; column <= columns; column++) {
+          final x = (column + (row.isOdd ? 0.5 : 0)) / columns;
+          final right = x + 0.95 / columns;
+          final tone = Color.lerp(
+            brick,
+            (paving && x > 0.45) || rng.nextBool()
+                ? const Color(0xFFE4B093)
+                : const Color(0xFF443432),
+            rng.nextDouble() * (paving ? 0.27 : 0.34),
+          )!;
+          plane([at(x, y), at(right, y), at(right, end), at(x, end)], tone);
+        }
+      }
+      canvas.restore();
+    }
+
+    canvas.drawRect(
+      bounds,
+      paint
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFE5E6DB), Color(0xFFF5E7CE)],
+        ).createShader(bounds),
+    );
+    paint.shader = null;
+
+    // Where the passage bends, a small sunlit return remains visible beyond the bridge.
+    plane([
+      point(0.368, 0.40),
+      point(0.423, 0.48),
+      point(0.425, 0.676),
+      point(0.368, 0.69),
+    ], const Color(0xFFAB9680));
+    masonry(
+      point(0.369, 0.552),
+      point(0.403, 0.566),
+      point(0.403, 0.679),
+      point(0.366, 0.688),
+      mortar: const Color(0xFF806656),
+      brick: const Color(0xFFB28D71),
+      courses: 17,
+      columns: 3,
+    );
+    masonry(
+      point(0.363, 0.665),
+      point(0.441, 0.666),
+      point(1.07, 1.02),
+      point(0.33, 1.02),
+      mortar: const Color(0xFF655653),
+      brick: const Color(0xFF946356),
+      courses: 29,
+      columns: 13,
+      paving: true,
+    );
+
+    // The bridge is supported by the side walls; the ceiling and wall bases are distinct planes.
+    masonry(
+      point(0.374, 0.175),
+      point(0.558, 0.205),
+      point(0.555, 0.298),
+      point(0.374, 0.273),
+      mortar: const Color(0xFF5E473C),
+      brick: const Color(0xFF975C48),
+      courses: 9,
+      columns: 16,
+    );
+    for (int tile = 0; tile < 5; tile++) {
+      final x = 0.400 + tile * 0.026;
+      final y = 0.214 + tile * 0.0041;
+      plane([
+        point(x, y),
+        point(x + 0.022, y + 0.003),
+        point(x + 0.022, y + 0.026),
+        point(x, y + 0.022),
+      ], const Color(0xFF456356));
+      for (int hole = 0; hole < 4; hole++) {
+        final center = point(
+          x + 0.006 + (hole % 2) * 0.010,
+          y + 0.007 + (hole ~/ 2) * 0.010,
+        );
+        plane([
+          center.translate(-2.3, 0),
+          center.translate(0, -2.8),
+          center.translate(2.3, 0),
+          center.translate(0, 2.8),
+        ], const Color(0xFFC3C6AB));
+      }
+    }
+    plane([
+      point(0.376, 0.270),
+      point(0.555, 0.293),
+      point(0.545, 0.334),
+      point(0.375, 0.314),
+    ], const Color(0xFF9E8B74));
+    plane([
+      point(0.375, 0.314),
+      point(0.545, 0.334),
+      point(0.442, 0.455),
+      point(0.378, 0.438),
+    ], const Color(0xFF413832));
+    for (int beam = 1; beam <= 6; beam++) {
+      final t = beam / 7;
+      final left = Offset.lerp(point(0.375, 0.315), point(0.378, 0.438), t)!;
+      final right = Offset.lerp(point(0.545, 0.335), point(0.442, 0.455), t)!;
+      canvas.drawLine(
+        left,
+        right,
+        paint
+          ..color = const Color(0xFF695244)
+          ..strokeWidth = 7 - t * 4,
+      );
+    }
+
+    // The exposed left plaster face and the stepped brick facade meet the paving.
+    final plaster = polygon([
+      point(0, 0),
+      point(0.376, 0),
+      point(0.380, 0.421),
+      point(0.365, 0.817),
+      point(0.332, 1),
+      point(0, 1),
+    ]);
+    canvas.drawPath(
+      plaster,
+      paint
+        ..shader = const LinearGradient(
+          colors: [Color(0xFFAB8E73), Color(0xFF7C6656), Color(0xFFAE8C6D)],
+        ).createShader(Rect.fromLTWH(0, 0, w * 0.38, h)),
+    );
+    paint.shader = null;
+    canvas.save();
+    canvas.clipPath(plaster);
+    for (int i = 0; i < 600; i++) {
+      final x = rng.nextDouble() * 0.38;
+      final y = rng.nextDouble();
+      final width = 1.5 + rng.nextDouble() * rng.nextDouble() * (23 - x * 41);
+      final center = point(x, y);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: center,
+          width: width,
+          height: width * (0.17 + rng.nextDouble() * 1.7),
+        ),
+        paint
+          ..color =
+              (i.isEven ? const Color(0xFF624F40) : const Color(0xFFF3CF9F))
+                  .withValues(alpha: 0.10 + rng.nextDouble() * 0.17),
+      );
+    }
+    canvas.restore();
+
+    plane([
+      point(0.519, 0.109),
+      point(0.682, 0.014),
+      point(0.643, 0.852),
+      point(0.461, 0.741),
+    ], const Color(0xFF6F685D));
+    masonry(
+      point(0.485, 0.470),
+      point(0.716, 0.095),
+      point(0.72, 0.895),
+      point(0.483, 0.753),
+      mortar: const Color(0xFF71584A),
+      brick: const Color(0xFFAA624C),
+      courses: 31,
+      columns: 9,
+    );
+    masonry(
+      point(0.716, 0.095),
+      point(1, 0),
+      point(1, 1),
+      point(0.72, 0.895),
+      mortar: const Color(0xFF9C7F69),
+      brick: const Color(0xFFC37C5E),
+      courses: 32,
+      columns: 10,
+    );
+    plane([
+      point(0.615, 0.398),
+      point(0.705, 0.307),
+      point(0.706, 0.874),
+      point(0.618, 0.806),
+    ], const Color(0xFF54392F));
+    plane([
+      point(0.628, 0.430),
+      point(0.692, 0.368),
+      point(0.693, 0.846),
+      point(0.631, 0.801),
+    ], const Color(0xFF342D2A));
+    plane([
+      point(0.618, 0.806),
+      point(0.706, 0.874),
+      point(0.684, 0.904),
+      point(0.604, 0.825),
+    ], const Color(0xFFB99D84));
+    plane([
+      point(0.481, 0.472),
+      point(0.605, 0.337),
+      point(0.607, 0.369),
+      point(0.455, 0.510),
+    ], const Color(0xFF533B31));
+    plane([
+      point(0.757, 0.332),
+      point(0.823, 0.285),
+      point(0.826, 0.472),
+      point(0.762, 0.511),
+    ], const Color(0xFF473630));
+    for (int bar = 1; bar < 5; bar++) {
+      final t = bar / 5;
+      canvas.drawLine(
+        Offset.lerp(point(0.761, 0.340), point(0.820, 0.299), t)!,
+        Offset.lerp(point(0.767, 0.494), point(0.821, 0.458), t)!,
+        paint
+          ..color = const Color(0xFF876052)
+          ..strokeWidth = 2.7,
+      );
+    }
+
+    final lamp = point(0.646, 0.309);
+    if (lampOn) {
+      final pool = Rect.fromCircle(
+        center: lamp.translate(0, h * 0.06),
+        radius: w * 0.111,
+      );
+      canvas.drawOval(
+        pool,
+        paint
+          ..shader = const RadialGradient(
+            colors: [Color(0xA6FFCA6C), Color(0x00FFCA6C)],
+          ).createShader(pool),
+      );
+      paint.shader = null;
+    }
+    final arm = Path()
+      ..moveTo(lamp.dx + w * 0.020, lamp.dy + h * 0.023)
+      ..quadraticBezierTo(
+        lamp.dx + w * 0.020,
+        lamp.dy - h * 0.037,
+        lamp.dx,
+        lamp.dy - h * 0.023,
+      )
+      ..lineTo(lamp.dx, lamp.dy);
+    canvas.drawPath(
+      arm,
+      paint
+        ..color = const Color(0xFF47352D)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3,
+    );
+    paint.style = PaintingStyle.fill;
+    canvas.drawOval(
+      Rect.fromCenter(center: lamp.translate(0, 2), width: 9, height: 9),
+      paint..color = lampOn ? const Color(0xFFFFDA89) : const Color(0xFFB29E80),
+    );
+    plane([
+      lamp.translate(-13, 1),
+      lamp.translate(-6, -6),
+      lamp.translate(7, -7),
+      lamp.translate(14, -2),
+    ], const Color(0xFF584239));
+
+    // The drain, roof shadow and potted foliage sit on the same lane geometry.
+    final shadow = polygon([
+      point(0.37, 0.667),
+      point(0.487, 0.664),
+      point(0.626, 1),
+      point(0.333, 1),
+    ]);
+    canvas.drawPath(shadow, paint..color = const Color(0x38604449));
+    plane([
+      point(0.472, 0.748),
+      point(0.516, 0.754),
+      point(0.541, 0.782),
+      point(0.493, 0.777),
+    ], const Color(0xFF534743));
+    for (int slot = 0; slot < 6; slot++) {
+      final x = 0.478 + slot * 0.0064;
+      canvas.drawLine(
+        point(x, 0.752),
+        point(x + 0.020, 0.775),
+        paint
+          ..color = const Color(0xFF8A6D5D)
+          ..strokeWidth = 1,
+      );
+    }
+    for (final (x, y, extent) in [
+      (0.831, 0.940, 0.046),
+      (0.922, 0.975, 0.051),
+    ]) {
+      plane([
+        point(x - extent, y - 0.056),
+        point(x + extent, y - 0.056),
+        point(x + extent * 0.61, y),
+        point(x - extent * 0.60, y),
+      ], const Color(0xFF9A533B));
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: point(x, y - 0.056),
+          width: w * extent * 2,
+          height: h * 0.024,
+        ),
+        paint..color = const Color(0xFF684736),
+      );
+      for (int leaf = 0; leaf < 85; leaf++) {
+        final branch = rng.nextDouble();
+        final position = point(
+          x + (rng.nextDouble() - 0.5) * extent * (1.1 + branch * 1.8),
+          y - 0.065 - branch * 0.145,
+        );
+        final tone = Color.lerp(
+          const Color(0xFF465737),
+          const Color(0xFF8B9655),
+          rng.nextDouble(),
+        )!;
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: position,
+            width: 4 + rng.nextDouble() * 15,
+            height: 3 + rng.nextDouble() * 6,
+          ),
+          paint..color = tone,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _LukangLanePainter oldDelegate) =>
+      oldDelegate.lampOn != lampOn;
+}

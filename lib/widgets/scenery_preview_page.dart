@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/field_state.dart';
 import '../visuals/scenery/biome_scenery_layer.dart';
+import '../visuals/scenery/lukang_lane.dart';
 import '../visuals/scenery/rainy_field_lane.dart';
 import '../visuals/scenery/scenery_atmosphere.dart';
 
@@ -157,9 +158,12 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
           crossAxisSpacing: 6,
           mainAxisSpacing: 6,
         ),
-        itemCount: LandscapeVariant.values.length + 1,
+        itemCount: LandscapeVariant.values.length + 2,
         itemBuilder: (context, index) {
           if (index == 0) return _buildRainyFieldLanePreview(context);
+          if (index == LandscapeVariant.values.length + 1) {
+            return _buildLukangLanePreview(context);
+          }
           final variant = LandscapeVariant.values[index - 1];
           return GestureDetector(
             onTap: () => setState(() => _fullscreenVariant = variant),
@@ -201,6 +205,60 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildLukangLanePreview(BuildContext context) {
+    const title = '鹿港九曲巷・十宜樓';
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      color: Colors.black,
+      child: InkWell(
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (context) => Scaffold(
+            backgroundColor: Colors.black,
+            appBar: AppBar(
+              title: const Text(title),
+              actions: [
+                IconButton(
+                  tooltip: '查看實景參考',
+                  icon: const Icon(Icons.open_in_new),
+                  onPressed: () async {
+                    final opened = await launchUrl(
+                      Uri.parse(
+                        'https://media.taiwan.net.tw/zh-tw/portal/travel/details/attraction_376470000a_000130',
+                      ),
+                      mode: LaunchMode.externalApplication,
+                    );
+                    if (!opened && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('無法開啟實景參考')),
+                      );
+                    }
+                  },
+                ),
+              ],
+            ),
+            body: const SizedBox.expand(child: LukangLane(interactive: true)),
+          ),
+        )),
+        child: const Stack(
+          fit: StackFit.expand,
+          children: [
+            LukangLane(),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Padding(
+                padding: EdgeInsets.all(8),
+                child: Text(title, style: TextStyle(color: Colors.white)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
