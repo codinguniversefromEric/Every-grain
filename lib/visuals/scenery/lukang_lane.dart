@@ -284,13 +284,15 @@ class _LukangLanePainter extends CustomPainter {
     }
     canvas.restore();
 
+    final eaveInside = point(0.548, 0.224);
+    final eaveOutside = point(0.597, 0.211);
+    final roofNearInside = point(0.642, -0.02);
+    final roofNearOutside = point(0.733, -0.02);
     final upperWall = polygon([
-      point(0.506, 0.105),
-      point(0.532, 0.092),
-      point(0.543, 0.151),
-      point(0.583, 0.136),
-      point(0.634, 0.013),
-      point(0.740, -0.025),
+      point(0.508, 0.198),
+      eaveInside,
+      roofNearInside,
+      roofNearOutside,
       point(0.711, 0.168),
       point(0.643, 0.852),
       point(0.461, 0.741),
@@ -326,10 +328,6 @@ class _LukangLanePainter extends CustomPainter {
     canvas.restore();
 
     // A roof plane caps the plaster instead of leaving an exposed diagonal sheet.
-    final eaveInside = point(0.548, 0.224);
-    final eaveOutside = point(0.597, 0.211);
-    final roofNearInside = point(0.642, -0.02);
-    final roofNearOutside = point(0.733, -0.02);
     plane([
       eaveInside,
       eaveOutside,
@@ -354,9 +352,11 @@ class _LukangLanePainter extends CustomPainter {
         ..strokeWidth = 5,
     );
     final wallJoint = Path()
-      ..moveTo(w * 0.535, h * 0.127)
+      ..moveTo(w * 0.531, h * 0.208)
       ..lineTo(w * 0.519, h * 0.242)
       ..lineTo(w * 0.501, h * 0.441);
+    canvas.save();
+    canvas.clipPath(upperWall);
     canvas.drawPath(
       wallJoint,
       paint
@@ -365,6 +365,7 @@ class _LukangLanePainter extends CustomPainter {
         ..strokeWidth = 2,
     );
     paint.style = PaintingStyle.fill;
+    canvas.restore();
 
     masonry(
       point(0.485, 0.470),
