@@ -74,6 +74,15 @@ class _LukangLanePainter extends CustomPainter {
     final bounds = Offset.zero & size;
     final paint = Paint();
     final rng = Random(1947);
+    // One level camera for the lane floor and right-hand street frontage.
+    const horizon = 0.672;
+    const eyeHeight = 0.223;
+    const wallX = 0.37;
+    const wallHeight = 0.80;
+    Offset project(double x, double elevation, double depth) => Offset(
+      w * (0.35 + x / depth),
+      h * (horizon + (eyeHeight - elevation) / depth),
+    );
     Offset point(double x, double y) => Offset(w * x, h * y);
     Path polygon(List<Offset> points) => Path()..addPolygon(points, true);
 
@@ -91,9 +100,11 @@ class _LukangLanePainter extends CustomPainter {
       required int courses,
       required int columns,
       bool paving = false,
+      Offset Function(double, double)? projection,
     }) {
       Offset at(double x, double y) {
-        final depth = paving ? y * y * (0.34 + 0.66 * y) : y;
+        if (projection != null) return projection(x, y);
+        final depth = y;
         final a = Offset.lerp(topLeft, bottomLeft, depth)!;
         final b = Offset.lerp(topRight, bottomRight, depth)!;
         return Offset.lerp(a, b, x)!;
@@ -150,16 +161,30 @@ class _LukangLanePainter extends CustomPainter {
       courses: 17,
       columns: 3,
     );
+    const floorFar = 7.4, floorNear = 0.62;
+    Offset pavingPoint(double across, double towardCamera) => project(
+      -0.085 + 0.76 * across,
+      0,
+      floorFar + (floorNear - floorFar) * towardCamera,
+    );
+    // The old side passage continues beyond the tessellated foreground floor.
+    plane([
+      point(0.359, 0.676),
+      point(0.433, 0.671),
+      project(0.50, 0, floorFar),
+      project(-0.085, 0, floorFar),
+    ], const Color(0xFF9B8070));
     masonry(
-      point(0.363, 0.665),
-      point(0.441, 0.666),
-      point(1.07, 1.02),
-      point(0.33, 1.02),
+      pavingPoint(0, 0),
+      pavingPoint(1, 0),
+      pavingPoint(1, 1),
+      pavingPoint(0, 1),
       mortar: const Color(0xFF655653),
       brick: const Color(0xFF946356),
-      courses: 23,
-      columns: 11,
+      courses: 58,
+      columns: 14,
       paving: true,
+      projection: pavingPoint,
     );
 
     // A recessed wall closes the distant turn, leaving a narrow strip of daylight.
@@ -367,44 +392,112 @@ class _LukangLanePainter extends CustomPainter {
     paint.style = PaintingStyle.fill;
     canvas.restore();
 
-    masonry(
-      point(0.485, 0.470),
-      point(0.716, 0.095),
-      point(0.72, 0.895),
-      point(0.483, 0.753),
-      mortar: const Color(0xFF71584A),
-      brick: const Color(0xFFAA624C),
-      courses: 24,
-      columns: 9,
+    void facade(
+      double far,
+      double near,
+      Color mortar,
+      Color brick,
+      int columns,
+    ) {
+      Offset surface(double along, double down) =>
+          project(wallX, wallHeight * (1 - down), far + (near - far) * along);
+      masonry(
+        surface(0, 0),
+        surface(1, 0),
+        surface(1, 1),
+        surface(0, 1),
+        mortar: mortar,
+        brick: brick,
+        courses: 25,
+        columns: columns,
+        projection: surface,
+      );
+    }
+
+    facade(2.75, 1, const Color(0xFF71584A), const Color(0xFFAA624C), 13);
+    facade(1, 0.56, const Color(0xFF9C7F69), const Color(0xFFC37C5E), 4);
+
+    const doorFar = 1.47, doorNear = 1.02;
+    const sillHeight = 0.034, lintelHeight = 0.568;
+    const jambFace = wallX - 0.022, doorBack = wallX + 0.063;
+    List<Offset> opening(
+      double x,
+      double top,
+      double bottom,
+      double far,
+      double near,
+    ) => [
+      project(x, top, far),
+      project(x, top, near),
+      project(x, bottom, near),
+      project(x, bottom, far),
+    ];
+
+    final aperture = opening(
+      jambFace,
+      lintelHeight,
+      sillHeight,
+      doorFar,
+      doorNear,
     );
-    masonry(
-      point(0.716, 0.095),
-      point(1, 0),
-      point(1, 1),
-      point(0.72, 0.895),
-      mortar: const Color(0xFF9C7F69),
-      brick: const Color(0xFFC37C5E),
-      courses: 25,
-      columns: 10,
+    final recessedDoor = opening(
+      doorBack,
+      lintelHeight,
+      sillHeight,
+      doorFar,
+      doorNear,
     );
+    final casing = opening(
+      jambFace,
+      lintelHeight + 0.050,
+      0,
+      doorFar + 0.036,
+      doorNear - 0.050,
+    );
+    canvas.drawPath(
+      Path()
+        ..fillType = PathFillType.evenOdd
+        ..addPolygon(casing, true)
+        ..addPolygon(aperture, true),
+      paint..color = const Color(0xFFB57758),
+    );
+    canvas.save();
+    canvas.clipPath(polygon(aperture));
+    plane(aperture, const Color(0xFF342D2A));
+    plane(recessedDoor, const Color(0xFF292421));
     plane([
-      point(0.615, 0.398),
-      point(0.705, 0.307),
-      point(0.706, 0.874),
-      point(0.618, 0.806),
-    ], const Color(0xFF54392F));
+      aperture[0],
+      recessedDoor[0],
+      recessedDoor[3],
+      aperture[3],
+    ], const Color(0xFF705044));
     plane([
-      point(0.628, 0.430),
-      point(0.692, 0.368),
-      point(0.693, 0.846),
-      point(0.631, 0.801),
-    ], const Color(0xFF342D2A));
+      aperture[0],
+      aperture[1],
+      recessedDoor[1],
+      recessedDoor[0],
+    ], const Color(0xFF865E48));
+    canvas.restore();
+    final thresholdFrontFar = project(wallX - 0.062, sillHeight, doorFar);
+    final thresholdFrontNear = project(wallX - 0.062, sillHeight, doorNear);
     plane([
-      point(0.618, 0.806),
-      point(0.706, 0.874),
-      point(0.684, 0.904),
-      point(0.604, 0.825),
-    ], const Color(0xFFB99D84));
+      thresholdFrontFar,
+      thresholdFrontNear,
+      aperture[2],
+      aperture[3],
+    ], const Color(0xFFC3A78B));
+    plane([
+      thresholdFrontFar,
+      thresholdFrontNear,
+      project(wallX - 0.062, 0, doorNear),
+      project(wallX - 0.062, 0, doorFar),
+    ], const Color(0xFF806B59));
+    plane([
+      casing[0],
+      casing[1],
+      aperture[1],
+      aperture[0],
+    ], const Color(0xFFD8AA89));
     plane([
       point(0.481, 0.472),
       point(0.605, 0.337),
@@ -427,50 +520,6 @@ class _LukangLanePainter extends CustomPainter {
           ..strokeWidth = 2.7,
       );
     }
-
-    // Projecting jamb and lintel share the opening's inner edge and threshold.
-    const pierLight = Color(0xFFBE785B);
-    const pierShade = Color(0xFF8B4E39);
-    masonry(
-      point(0.694, 0.310),
-      point(0.718, 0.282),
-      point(0.721, 0.900),
-      point(0.696, 0.882),
-      mortar: const Color(0xFF8F6A53),
-      brick: pierLight,
-      courses: 25,
-      columns: 1,
-    );
-    masonry(
-      point(0.718, 0.282),
-      point(0.735, 0.298),
-      point(0.737, 0.893),
-      point(0.721, 0.900),
-      mortar: const Color(0xFF695143),
-      brick: pierShade,
-      courses: 25,
-      columns: 1,
-    );
-    plane([
-      point(0.608, 0.407),
-      point(0.695, 0.320),
-      point(0.718, 0.331),
-      point(0.626, 0.430),
-    ], const Color(0xFFF0C3A3));
-    plane([
-      point(0.626, 0.430),
-      point(0.718, 0.331),
-      point(0.704, 0.360),
-      point(0.630, 0.446),
-    ], const Color(0xFF835640));
-    plane([
-      point(0.604, 0.825),
-      point(0.684, 0.904),
-      point(0.722, 0.907),
-      point(0.705, 0.921),
-      point(0.672, 0.917),
-      point(0.599, 0.841),
-    ], const Color(0xFF756153));
 
     // A shallow wooden case stands proud of the brick, under its own hood.
     plane([
@@ -554,20 +603,6 @@ class _LukangLanePainter extends CustomPainter {
       canvas.drawLine(base, outer, timber);
       canvas.drawLine(outer, base.translate(12, -33), timber);
     }
-
-    final wallFoot = Path()
-      ..moveTo(w * 0.468, h * 0.741)
-      ..lineTo(w * 0.605, h * 0.817)
-      ..lineTo(w * 0.680, h * 0.902)
-      ..lineTo(w * 0.722, h * 0.912)
-      ..lineTo(w * 0.773, h * 0.943);
-    canvas.drawPath(
-      wallFoot,
-      Paint()
-        ..color = const Color(0xA16B4D40)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.35,
-    );
 
     final drainpipe = Path()
       ..moveTo(w * 0.577, h * 0.211)
