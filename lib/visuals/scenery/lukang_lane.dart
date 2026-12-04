@@ -114,7 +114,7 @@ class _LukangLanePainter extends CustomPainter {
             (paving && x > 0.45) || rng.nextBool()
                 ? const Color(0xFFE4B093)
                 : const Color(0xFF443432),
-            rng.nextDouble() * (paving ? 0.27 : 0.34),
+            rng.nextDouble() * (paving ? 0.20 : 0.18),
           )!;
           plane([at(x, y), at(right, y), at(right, end), at(x, end)], tone);
         }
@@ -157,8 +157,8 @@ class _LukangLanePainter extends CustomPainter {
       point(0.33, 1.02),
       mortar: const Color(0xFF655653),
       brick: const Color(0xFF946356),
-      courses: 29,
-      columns: 13,
+      courses: 23,
+      columns: 11,
       paving: true,
     );
 
@@ -265,7 +265,7 @@ class _LukangLanePainter extends CustomPainter {
     paint.shader = null;
     canvas.save();
     canvas.clipPath(plaster);
-    for (int i = 0; i < 600; i++) {
+    for (int i = 0; i < 225; i++) {
       final x = rng.nextDouble() * 0.38;
       final y = rng.nextDouble();
       final width = 1.5 + rng.nextDouble() * rng.nextDouble() * (23 - x * 41);
@@ -279,7 +279,7 @@ class _LukangLanePainter extends CustomPainter {
         paint
           ..color =
               (i.isEven ? const Color(0xFF624F40) : const Color(0xFFF3CF9F))
-                  .withValues(alpha: 0.10 + rng.nextDouble() * 0.17),
+                  .withValues(alpha: 0.065 + rng.nextDouble() * 0.12),
       );
     }
     canvas.restore();
@@ -311,7 +311,7 @@ class _LukangLanePainter extends CustomPainter {
     canvas.save();
     canvas.clipPath(upperWall);
     final plasterRandom = Random(1702);
-    for (int patch = 0; patch < 116; patch++) {
+    for (int patch = 0; patch < 50; patch++) {
       final center = point(
         0.474 + plasterRandom.nextDouble() * 0.244,
         0.055 + plasterRandom.nextDouble() * 0.638,
@@ -322,7 +322,7 @@ class _LukangLanePainter extends CustomPainter {
         paint
           ..color =
               (patch.isEven ? const Color(0xFFB3A695) : const Color(0xFF4B443C))
-                  .withValues(alpha: 0.12 + plasterRandom.nextDouble() * 0.13),
+                  .withValues(alpha: 0.075 + plasterRandom.nextDouble() * 0.09),
       );
     }
     canvas.restore();
@@ -374,7 +374,7 @@ class _LukangLanePainter extends CustomPainter {
       point(0.483, 0.753),
       mortar: const Color(0xFF71584A),
       brick: const Color(0xFFAA624C),
-      courses: 31,
+      courses: 24,
       columns: 9,
     );
     masonry(
@@ -384,7 +384,7 @@ class _LukangLanePainter extends CustomPainter {
       point(0.72, 0.895),
       mortar: const Color(0xFF9C7F69),
       brick: const Color(0xFFC37C5E),
-      courses: 32,
+      courses: 25,
       columns: 10,
     );
     plane([
@@ -614,8 +614,8 @@ class _LukangLanePainter extends CustomPainter {
     final conduit = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
-    for (int i = 0; i < 4; i++) {
-      final spacing = i * h * 0.0061;
+    for (int i = 0; i < 2; i++) {
+      final spacing = i * h * 0.010;
       final wire = Path()
         ..moveTo(crossingAnchor.dx, crossingAnchor.dy + spacing)
         ..cubicTo(
@@ -668,24 +668,6 @@ class _LukangLanePainter extends CustomPainter {
       Rect.fromCenter(center: junction, width: 8, height: 5),
       paint..color = const Color(0xFF544539),
     );
-    final returnWire = Path()
-      ..moveTo(crossingAnchor.dx, crossingAnchor.dy + 3)
-      ..quadraticBezierTo(w * 0.457, h * 0.314, junction.dx, junction.dy)
-      ..cubicTo(
-        w * 0.493,
-        h * 0.348,
-        w * 0.516,
-        h * 0.353,
-        w * 0.527,
-        h * 0.299,
-      );
-    canvas.drawPath(
-      returnWire,
-      conduit
-        ..color = const Color(0xFF594C42)
-        ..strokeWidth = 1.25,
-    );
-
     // Brick-mounted junction box and camera, with a short loop into the bracket.
     final box = point(0.858, 0.121);
     final mount = [
@@ -932,7 +914,7 @@ class _LukangLanePainter extends CustomPainter {
         ),
         paint..color = const Color(0xFF684736),
       );
-      for (int leaf = 0; leaf < 85; leaf++) {
+      for (int leaf = 0; leaf < 54; leaf++) {
         final branch = rng.nextDouble();
         final position = point(
           x + (rng.nextDouble() - 0.5) * extent * (1.1 + branch * 1.8),
