@@ -1216,19 +1216,95 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       }
     }
 
-    // Each line traces the lip; the wall foot is directly below that lip.
+    // The visible toe and wet apron have separate contours from the wall crown.
+    Offset curvedToe(double t) => trace(
+      const Offset(0.652, 0.652),
+      const Offset(0.756, 0.728),
+      const Offset(1.020, 0.814),
+      t,
+    );
+    Offset curvedWaterline(double t) => trace(
+      const Offset(0.645, 0.669),
+      const Offset(0.751, 0.749),
+      const Offset(1.024, 0.824),
+      t,
+    );
+
+    // One continuous lower paddy wraps around the curved retaining wall.
+    final lowerPaddy = Path()
+      ..moveTo(w * 0.467, h * 0.563)
+      ..quadraticBezierTo(w * 0.557, h * 0.545, w * 0.667, h * 0.581)
+      ..quadraticBezierTo(w * 0.763, h * 0.57, w, h * 0.619)
+      ..lineTo(w, h)
+      ..lineTo(laneRightEnd.dx * w, h);
+    for (int i = 40; i >= 0; i--) {
+      final y = 0.563 + 0.437 * i / 40;
+      lowerPaddy.lineTo(w * pathEdge(y), h * y);
+    }
+    lowerPaddy.close();
+    final flooded = Color.lerp(p.water, p.haze, 0.52)!;
+    canvas.drawPath(
+      lowerPaddy,
+      paint..shader = ui.Gradient.linear(
+        Offset(0, h * 0.56),
+        Offset(0, h),
+        [Color.lerp(p.water, p.land, 0.34)!, flooded, Color.lerp(flooded, p.land, 0.20)!],
+        [0, 0.59, 1],
+      ),
+    );
+    paint.shader = null;
+    canvas.save();
+    canvas.clipPath(lowerPaddy);
+    final lowerRice = Path(), lowerReflection = Path();
+    for (int row = 0; row < 12; row++) {
+      final depth = row / 11;
+      final base = 0.58 + 0.44 * pow(depth, 1.62);
+      final spacing = w * (0.014 + 0.038 * depth);
+      for (double x = w * 0.42; x < w * 1.02; x += spacing) {
+        final root = Offset(
+          x + spacing * rng.nextDouble() * 0.35,
+          h * (base + (x / w - 0.68) * (0.034 + depth * 0.029)),
+        );
+        final length = scale * (3 + depth * 12) * (0.65 + rng.nextDouble() * 0.56);
+        lowerRice
+          ..moveTo(root.dx - length * 0.28, root.dy - length * 0.65)
+          ..quadraticBezierTo(root.dx, root.dy - length * 0.21, root.dx, root.dy)
+          ..relativeQuadraticBezierTo(length * 0.08, -length * 0.66, length * 0.36, -length);
+        lowerReflection
+          ..moveTo(root.dx, root.dy)
+          ..relativeLineTo(-length * 0.14, length * 0.48);
+      }
+    }
+    canvas.drawPath(
+      lowerReflection,
+      paint..style = PaintingStyle.stroke..strokeWidth = scale * 0.8
+        ..color = p.tree.withValues(alpha: 0.22),
+    );
+    canvas.drawPath(
+      lowerRice,
+      paint..strokeWidth = scale * 1.2
+        ..color = Color.lerp(p.tree, flooded, 0.19)!,
+    );
+    canvas.restore();
+    paint.style = PaintingStyle.fill;
+
+    // Upper paddies and the curved wall are painted over the lower paddy.
     const foregroundEdges = [
       (Offset(0.405, 0.480), Offset(0.602, 0.495), Offset(0.842, 0.495), 0.038, 0.030),
       (Offset(0.482, 0.587), Offset(0.658, 0.549), Offset(0.862, 0.552), 0.057, 0.041),
       (Offset(0.664, 0.628), Offset(0.764, 0.704), Offset(1.020, 0.791), 0.115, 0.035),
-      (Offset(0.568, 0.995), Offset(0.787, 1.041), Offset(1.049, 1.067), 0.226, 0.049),
     ];
     for (int tier = 0; tier < foregroundEdges.length; tier++) {
       final depth = tier / (foregroundEdges.length - 1);
       final (left, middle, right, spread, rise) = foregroundEdges[tier];
+      final curved = tier == foregroundEdges.length - 1;
+      Offset crown(double t) => trace(left, middle, right, t);
+      Offset toe(double t) => curved
+          ? curvedToe(t)
+          : crown(t).translate(0, h * rise);
       Offset edge(double t, double shift) {
-        final extent = tier == 2 ? 0.15 + 0.85 * Curves.easeOut.transform(t) : 1.0;
-        return trace(left, middle, right, t).translate(0, h * (shift - spread) * extent);
+        final extent = curved ? 0.15 + 0.85 * Curves.easeOut.transform(t) : 1.0;
+        return crown(t).translate(0, h * (shift - spread) * extent);
       }
 
       Path strip(double start, double end) => Path()
@@ -1254,8 +1330,55 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       final wall = Path()
         ..addPolygon([
           ...top,
-          for (final point in top.reversed) point.translate(0, h * rise),
+          for (int i = 40; i >= 0; i--) toe(i / 40),
         ], true);
+      if (curved) {
+        // The rear leg of the curved wall returns uphill and joins the next tier.
+        Offset returnCrown(double t) => trace(
+          left, const Offset(0.729, 0.572), const Offset(0.863, 0.552), t,
+        );
+        Offset returnToe(double t) => trace(
+          const Offset(0.652, 0.652),
+          const Offset(0.718, 0.618),
+          const Offset(0.863, 0.569),
+          t,
+        );
+        final returnFace = Path()
+          ..addPolygon([
+            for (int i = 0; i <= 30; i++) returnCrown(i / 30),
+            for (int i = 30; i >= 0; i--) returnToe(i / 30),
+          ], true);
+        canvas.drawPath(returnFace, paint..color = p.darkLand);
+        canvas.save();
+        canvas.clipPath(returnFace);
+        for (int i = 0; i < 25; i++) {
+          final t = (i + 0.4) / 25;
+          final cap = returnCrown(t), base = returnToe(t);
+          final center = Offset.lerp(cap, base, 0.49)!;
+          canvas.drawPath(
+            _stone(center, w * 0.0056, (base - cap).distance * 0.46, rng, angular: true),
+            paint..color = Color.lerp(p.darkLand, p.haze, 0.14 + rng.nextDouble() * 0.37)!,
+          );
+        }
+        canvas.restore();
+        final grassCap = Path()..moveTo(returnCrown(0).dx, returnCrown(0).dy);
+        for (int i = 1; i <= 30; i++) {
+          final point = returnCrown(i / 30);
+          grassCap.lineTo(point.dx, point.dy);
+        }
+        canvas.drawPath(
+          grassCap,
+          paint..color = p.land..style = PaintingStyle.stroke..strokeWidth = h * 0.004,
+        );
+        paint.style = PaintingStyle.fill;
+
+        final apron = Path()
+          ..addPolygon([
+            for (int i = 0; i <= 40; i++) toe(i / 40),
+            for (int i = 40; i >= 0; i--) curvedWaterline(i / 40),
+          ], true);
+        canvas.drawPath(apron, paint..color = Color.lerp(flooded, p.darkLand, 0.47)!);
+      }
       canvas.drawPath(
         wall,
         paint..shader = ui.Gradient.linear(
@@ -1272,13 +1395,12 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       for (int course = 0; course < courses; course++) {
         for (int i = 0; i < count; i++) {
           final t = (i + (course.isEven ? 0.18 : 0.69) + rng.nextDouble() * 0.2) / count;
-          final center = edge(t, spread).translate(
-            0,
-            h * rise * (course + 0.54) / courses,
-          );
+          final lip = crown(t), foot = toe(t);
+          final center = Offset.lerp(lip, foot, (course + 0.54) / courses)!;
+          final stoneHeight = (foot - lip).distance / courses;
           final radius = w * (0.006 + depth * 0.010) * (0.65 + rng.nextDouble() * 0.55);
           final stone = _stone(
-            center, radius, h * rise * (0.49 + rng.nextDouble() * 0.14) / courses,
+            center, radius, stoneHeight * (0.49 + rng.nextDouble() * 0.14),
             rng, angular: true,
           );
           final color = Color.lerp(
