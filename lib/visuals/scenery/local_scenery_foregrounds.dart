@@ -1183,6 +1183,41 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
     );
     paint.shader = null;
 
+    Offset laneEdge(double t, {required bool left}) {
+      final y = laneStart.dy + (laneEnd.dy - laneStart.dy) * t;
+      final width = left ? 0.382 * pow(t, 1.78) : 0.0;
+      return Offset(w * (pathEdge(y) - width), h * y);
+    }
+
+    final lane = Path()
+      ..addPolygon([
+        for (int i = 0; i <= 60; i++) laneEdge(i / 60, left: false),
+        for (int i = 60; i > 0; i--) laneEdge(i / 60, left: true),
+      ], true);
+    // Allocate the path and its shoulders before painting any terrace.
+    final pathCut = Path()
+      ..addPolygon([
+        for (int i = 0; i <= 60; i++)
+          laneEdge(i / 60, left: false).translate(
+            w * (0.004 + 0.014 * i / 60), 0,
+          ),
+        for (int i = 60; i >= 0; i--)
+          laneEdge(i / 60, left: true).translate(
+            -w * (0.004 + 0.007 * i / 60), 0,
+          ),
+      ], true);
+    canvas.drawPath(
+      pathCut,
+      paint..color = Color.lerp(wetTurf, p.darkLand, 0.25)!,
+    );
+    final terraceMask = Path.combine(
+      PathOperation.difference,
+      Path()..addRect(Offset.zero & size),
+      pathCut,
+    );
+    canvas.save();
+    canvas.clipPath(terraceMask);
+
     // Upper plots continue around the hillside behind the lane's vanishing point.
     const upperEdges = [
       (Offset(0.23, 0.307), Offset(0.34, 0.336), Offset(0.47, 0.375)),
@@ -1491,17 +1526,8 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       ..close();
     canvas.drawPath(farBank, paint..color = Color.lerp(wetTurf, p.land, 0.34)!);
 
-    Offset laneEdge(double t, {required bool left}) {
-      final y = laneStart.dy + (laneEnd.dy - laneStart.dy) * t;
-      final width = left ? 0.382 * pow(t, 1.78) : 0.0;
-      return Offset(w * (pathEdge(y) - width), h * y);
-    }
+    canvas.restore();
 
-    final lane = Path()
-      ..addPolygon([
-        for (int i = 0; i <= 60; i++) laneEdge(i / 60, left: false),
-        for (int i = 60; i > 0; i--) laneEdge(i / 60, left: true),
-      ], true);
     final concrete = _tone(const Color(0xFF727971));
     canvas.drawPath(
       lane,
