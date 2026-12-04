@@ -1140,10 +1140,72 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
     canvas.restore();
     paint.style = PaintingStyle.fill;
 
-    for (int tier = 0; tier < 6; tier++) {
+    final upperSlope = Path()
+      ..moveTo(0, h * 0.333)
+      ..quadraticBezierTo(w * 0.14, h * 0.278, w * 0.29, h * 0.325)
+      ..cubicTo(w * 0.42, h * 0.357, w * 0.51, h * 0.422, w * 0.68, h * 0.523)
+      ..quadraticBezierTo(w * 0.30, h * 0.544, 0, h * 0.506)
+      ..close();
+    canvas.drawPath(
+      upperSlope,
+      paint..shader = ui.Gradient.linear(
+        Offset(0, h * 0.32), Offset(w * 0.36, h * 0.52),
+        [Color.lerp(wetTurf, p.nearMountain, 0.45)!, wetTurf],
+      ),
+    );
+    paint.shader = null;
+
+    // Upper plots continue around the hillside behind the lane's vanishing point.
+    for (int tier = 0; tier < 5; tier++) {
+      final depth = tier / 4;
+      final back = 0.345 + 0.033 * tier;
+      final start = 0.055 + depth * 0.04;
+      final end = 0.37 + depth * 0.30;
+      Offset upperEdge(double t) => Offset(
+        w * (start + (end - start) * t),
+        h * (back + 0.061 * t - 0.032 * sin(t * pi)),
+      );
+
+      final lip = [
+        for (int i = 0; i <= 30; i++) upperEdge(i / 30),
+      ];
+      final faceHeight = h * (0.008 + 0.008 * depth);
+      final deck = Path()
+        ..addPolygon([
+          for (int i = 0; i < lip.length; i++)
+            lip[i].translate(w * 0.012, -h * (0.010 + depth * 0.009)),
+          ...lip.reversed,
+        ], true);
+      final wall = Path()
+        ..addPolygon([
+          ...lip,
+          for (final point in lip.reversed) point.translate(0, faceHeight),
+        ], true);
+      canvas.drawPath(
+        wall,
+        paint..color = Color.lerp(wetTurf, p.darkLand, 0.37 + depth * 0.25)!,
+      );
+      canvas.drawPath(
+        deck,
+        paint..color = Color.lerp(p.land, p.accent, 0.25 + 0.22 * depth)!,
+      );
+      for (int i = 1; i < lip.length - 1; i++) {
+        final point = lip[i].translate(0, faceHeight * 0.52);
+        canvas.drawPath(
+          _stone(point, w * (0.003 + depth * 0.005), faceHeight * 0.36, rng,
+              angular: true),
+          paint..color = Color.lerp(p.darkLand, p.haze, 0.29 + rng.nextDouble() * 0.17)!,
+        );
+      }
+    }
+
+    const levels = [0.535, 0.574, 0.634, 0.717, 0.838, 1.01, 1.23];
+    for (int tier = 0; tier < levels.length - 1; tier++) {
       final depth = tier / 5;
-      final back = 0.485 + 0.39 * pow(depth, 1.55);
-      final spread = 0.031 + 0.086 * depth;
+      final back = levels[tier];
+      final spacing = levels[tier + 1] - back;
+      final rise = spacing * (0.41 + 0.08 * depth);
+      final spread = spacing - rise;
       Offset edge(double t, double shift) {
         final left = pathEdge(back + shift);
         final x = left + (1.03 - left) * t;
@@ -1168,22 +1230,48 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
           ),
       );
       paint.shader = null;
-      final rise = 0.009 + depth * 0.025;
+      final top = [
+        for (int i = 0; i <= 40; i++) edge(i / 40, spread),
+      ];
+      final wall = Path()
+        ..addPolygon([
+          ...top,
+          for (final point in top.reversed) point.translate(0, h * rise),
+        ], true);
+      canvas.drawPath(
+        wall,
+        paint..shader = ui.Gradient.linear(
+          Offset(0, top.first.dy),
+          Offset(0, top.first.dy + h * rise),
+          [Color.lerp(p.darkLand, p.haze, 0.17)!, p.darkLand],
+        ),
+      );
+      paint.shader = null;
       canvas.save();
-      canvas.clipPath(strip(spread, spread + rise));
-      canvas.drawPath(strip(spread, spread + rise), paint..color = p.darkLand);
+      canvas.clipPath(wall);
       final count = 51 - (depth * 24).round();
-      for (int i = 0; i < count; i++) {
-        final t = (i + rng.nextDouble() * 0.29) / count;
-        final center = edge(t, spread + rise * 0.52);
-        final radius = w * (0.006 + depth * 0.010) * (0.65 + rng.nextDouble() * 0.55);
-        canvas.drawPath(
-          _stone(center, radius, h * rise * 0.43, rng, angular: true),
-          paint..color = Color.lerp(p.darkLand, p.haze, 0.10 + (0.20 + depth * 0.24) * rng.nextDouble())!,
-        );
+      final courses = 2 + (depth * 2).round();
+      for (int course = 0; course < courses; course++) {
+        for (int i = 0; i < count; i++) {
+          final t = (i + (course.isEven ? 0.18 : 0.69) + rng.nextDouble() * 0.2) / count;
+          final center = edge(t, spread).translate(
+            0,
+            h * rise * (course + 0.54) / courses,
+          );
+          final radius = w * (0.006 + depth * 0.010) * (0.65 + rng.nextDouble() * 0.55);
+          final stone = _stone(
+            center, radius, h * rise * (0.49 + rng.nextDouble() * 0.14) / courses,
+            rng, angular: true,
+          );
+          final color = Color.lerp(
+            p.darkLand, p.haze,
+            (0.27 + rng.nextDouble() * 0.31) * (1 - 0.19 * course / courses),
+          )!;
+          canvas.drawPath(stone, paint..color = color);
+        }
       }
       canvas.restore();
-      canvas.drawPath(strip(spread - 0.004, spread + 0.002), paint..color = p.land);
+      canvas.drawPath(strip(spread - 0.006, spread), paint..color = p.land);
 
       final shoots = Path(), reflections = Path();
       final rows = 2 + (depth * 4).round();
