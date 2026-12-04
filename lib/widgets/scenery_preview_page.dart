@@ -241,13 +241,24 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
                 ),
               ],
             ),
-            body: const SizedBox.expand(child: LukangLane(interactive: true)),
+            body: LayoutBuilder(
+              builder: (context, constraints) {
+                final portrait = constraints.maxHeight > constraints.maxWidth;
+                return SizedBox.expand(
+                  child: LukangLane(
+                    interactive: true,
+                    fit: portrait ? BoxFit.cover : BoxFit.contain,
+                    portraitFraming: portrait,
+                  ),
+                );
+              },
+            ),
           ),
         )),
         child: const Stack(
           fit: StackFit.expand,
           children: [
-            LukangLane(),
+            LukangLane(fit: BoxFit.cover),
             Positioned(
               left: 0,
               right: 0,

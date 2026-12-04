@@ -4,9 +4,16 @@ import 'package:flutter/widgets.dart';
 
 /// An illustrated study of the lane beneath Lukang's Shiyi Building.
 class LukangLane extends StatefulWidget {
-  const LukangLane({super.key, this.interactive = false});
+  const LukangLane({
+    super.key,
+    this.interactive = false,
+    this.fit = BoxFit.contain,
+    this.portraitFraming = false,
+  });
 
   final bool interactive;
+  final BoxFit fit;
+  final bool portraitFraming;
 
   @override
   State<LukangLane> createState() => _LukangLaneState();
@@ -19,10 +26,12 @@ class _LukangLaneState extends State<LukangLane> {
 
   @override
   Widget build(BuildContext context) {
+    final sceneWidth = widget.portraitFraming ? 680.0 : 960.0;
     return FittedBox(
-      fit: BoxFit.contain,
+      fit: widget.fit,
+      clipBehavior: Clip.hardEdge,
       child: SizedBox(
-        width: 960,
+        width: sceneWidth,
         height: 540,
         child: Stack(
           fit: StackFit.expand,
@@ -30,7 +39,7 @@ class _LukangLaneState extends State<LukangLane> {
             CustomPaint(painter: _LukangLanePainter(lampOn: _lampOn)),
             if (widget.interactive)
               Positioned(
-                left: 594,
+                left: sceneWidth * 0.646 - 27,
                 top: 139,
                 width: 54,
                 height: 54,
@@ -152,6 +161,32 @@ class _LukangLanePainter extends CustomPainter {
       columns: 13,
       paving: true,
     );
+
+    // A recessed wall closes the distant turn, leaving a narrow strip of daylight.
+    plane([
+      point(0.408, 0.472),
+      point(0.435, 0.437),
+      point(0.447, 0.662),
+      point(0.416, 0.672),
+    ], const Color(0xFFC3A68C));
+    plane([
+      point(0.421, 0.512),
+      point(0.435, 0.491),
+      point(0.439, 0.655),
+      point(0.427, 0.666),
+    ], const Color(0xFF816F63));
+    plane([
+      point(0.440, 0.431),
+      point(0.515, 0.301),
+      point(0.489, 0.754),
+      point(0.444, 0.673),
+    ], const Color(0xFF625B52));
+    plane([
+      point(0.440, 0.594),
+      point(0.479, 0.588),
+      point(0.481, 0.712),
+      point(0.444, 0.673),
+    ], const Color(0xFF554B41));
 
     // The bridge is supported by the side walls; the ceiling and wall bases are distinct planes.
     masonry(
@@ -315,6 +350,28 @@ class _LukangLanePainter extends CustomPainter {
           ..strokeWidth = 2.7,
       );
     }
+
+    final drainpipe = Path()
+      ..moveTo(w * 0.556, h * 0.263)
+      ..lineTo(w * 0.496, h * 0.252)
+      ..quadraticBezierTo(w * 0.489, h * 0.25, w * 0.489, h * 0.270)
+      ..lineTo(w * 0.469, h * 0.726)
+      ..quadraticBezierTo(w * 0.468, h * 0.742, w * 0.473, h * 0.743);
+    canvas.drawPath(
+      drainpipe.shift(const Offset(1.8, 1)),
+      paint
+        ..color = const Color(0xFF493E35)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawPath(
+      drainpipe,
+      paint
+        ..color = const Color(0xFF9A9080)
+        ..strokeWidth = 3,
+    );
+    paint.style = PaintingStyle.fill;
 
     final lamp = point(0.646, 0.309);
     if (lampOn) {
