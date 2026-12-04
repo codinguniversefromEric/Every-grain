@@ -1105,21 +1105,27 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       return Offset(w * point.dx, h * point.dy);
     }
 
-    const laneStart = Offset(0.376, 0.438);
-    const laneLeftMiddle = Offset(0.382, 0.719);
-    const laneLeftEnd = Offset(0.282, 1.015);
-    const laneRightEnd = Offset(0.775, 1.015);
-    double laneRightX(double t) {
+    // Trace the annotated right edge in image coordinates, then derive the lane width.
+    const laneStart = Offset(0.559, 0.414);
+    const laneBend = Offset(0.431, 0.563);
+    const laneEnd = Offset(0.665, 1.015);
+    double bendX(double start, double controlA, double controlB, double end, double t) {
       final v = 1 - t;
-      return laneStart.dx * v * v * v +
-          3 * 0.565 * t * v * v +
-          3 * 0.460 * t * t * v +
-          laneRightEnd.dx * t * t * t;
+      return start * v * v * v +
+          3 * controlA * t * v * v +
+          3 * controlB * t * t * v +
+          end * t * t * t;
     }
 
-    double pathEdge(double y) => laneRightX(
-      ((y - laneStart.dy) / (laneRightEnd.dy - laneStart.dy)).clamp(0.0, 1.0),
-    );
+    double pathEdge(double y) {
+      if (y <= laneBend.dy) {
+        final t = ((y - laneStart.dy) / (laneBend.dy - laneStart.dy)).clamp(0.0, 1.0);
+        return bendX(laneStart.dx, 0.487, 0.431, laneBend.dx, t);
+      }
+      final t = ((y - laneBend.dy) / (laneEnd.dy - laneBend.dy)).clamp(0.0, 1.0);
+      return bendX(laneBend.dx, 0.431, 0.625, laneEnd.dx, t);
+    }
+
     final grade = Path()
       ..moveTo(0, h * 0.46)
       ..quadraticBezierTo(w * 0.40, h * 0.41, w, h * 0.55)
@@ -1238,11 +1244,11 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
 
     // One continuous lower paddy wraps around the curved retaining wall.
     final lowerPaddy = Path()
-      ..moveTo(w * 0.467, h * 0.563)
+      ..moveTo(w * pathEdge(0.563), h * 0.563)
       ..quadraticBezierTo(w * 0.557, h * 0.545, w * 0.667, h * 0.581)
       ..quadraticBezierTo(w * 0.763, h * 0.57, w, h * 0.619)
       ..lineTo(w, h)
-      ..lineTo(laneRightEnd.dx * w, h);
+      ..lineTo(pathEdge(1) * w, h);
     for (int i = 40; i >= 0; i--) {
       final y = 0.563 + 0.437 * i / 40;
       lowerPaddy.lineTo(w * pathEdge(y), h * y);
@@ -1485,9 +1491,11 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       ..close();
     canvas.drawPath(farBank, paint..color = Color.lerp(wetTurf, p.land, 0.34)!);
 
-    Offset laneEdge(double t, {required bool left}) => left
-        ? trace(laneStart, laneLeftMiddle, laneLeftEnd, t)
-        : Offset(w * laneRightX(t), h * (laneStart.dy + (laneRightEnd.dy - laneStart.dy) * t));
+    Offset laneEdge(double t, {required bool left}) {
+      final y = laneStart.dy + (laneEnd.dy - laneStart.dy) * t;
+      final width = left ? 0.382 * pow(t, 1.78) : 0.0;
+      return Offset(w * (pathEdge(y) - width), h * y);
+    }
 
     final lane = Path()
       ..addPolygon([
@@ -1500,14 +1508,14 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       paint
         ..shader = ui.Gradient.linear(
           Offset(0, h * laneStart.dy),
-          Offset(0, h * laneLeftEnd.dy),
+          Offset(0, h * laneEnd.dy),
           [
             concrete.withValues(alpha: 0),
-            concrete.withValues(alpha: 0.46),
+            concrete.withValues(alpha: 0.64),
             concrete,
             Color.lerp(concrete, p.darkLand, 0.24)!,
           ],
-          [0, 0.15, 0.43, 1],
+          [0, 0.08, 0.29, 1],
         ),
     );
     paint.shader = null;
