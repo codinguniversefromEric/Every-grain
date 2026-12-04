@@ -597,8 +597,19 @@ class _SceneryPainter extends CustomPainter {
             40, 6, 1.3, rng,
             forested: true);
         _drawMistBand(canvas, size, h * 0.62, 30, p, 0.10);
-      case LandscapeVariant.eastFoothills:
       case LandscapeVariant.northTerraces:
+        final distantBlue = Color.lerp(p.farMountain, p.haze, 0.32)!;
+        final middleGreen = Color.lerp(p.nearMountain, p.farMountain, 0.57)!;
+        _drawRollingHills(canvas, size, p, distantBlue, 0.63, h * 0.285,
+            h * 0.115, rng);
+        _drawMistBand(canvas, size, h * 0.33, h * 0.059, p, 0.27);
+        _drawRollingHills(canvas, size, p, middleGreen, 0.66, h * 0.365,
+            h * 0.13, rng);
+        _drawMistBand(canvas, size, h * 0.407, h * 0.05, p, 0.31);
+        _drawRollingHills(canvas, size, p, p.nearMountain, 0.58, h * 0.452,
+            h * 0.075, rng, forested: true);
+        _drawMistBand(canvas, size, h * 0.46, h * 0.035, p, 0.18);
+      case LandscapeVariant.eastFoothills:
         _drawMountain(canvas, size, p, p.farMountain, 0.4, h * 0.35, h * 0.65,
             45, 6, 1.2, rng);
         _drawMistBand(canvas, size, h * 0.5, 50, p, 0.18);
