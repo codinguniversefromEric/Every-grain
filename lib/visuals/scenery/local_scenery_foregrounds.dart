@@ -1206,41 +1206,55 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       paint.style = PaintingStyle.fill;
     }
 
-    final lane = Path();
-    for (int i = 0; i <= 60; i++) {
-      final t = i / 60;
-      final y = 0.475 + 0.54 * t;
-      final x = pathEdge(y) - (0.006 + 0.010 * t);
-      if (i == 0) {
-        lane.moveTo(w * x, h * y);
-      } else {
-        lane.lineTo(w * x, h * y);
-      }
+    const laneStart = 0.455;
+    const laneDepth = 0.56;
+    Offset laneEdge(double t, {required bool left}) {
+      final y = laneStart + laneDepth * t;
+      final bend = 0.085 * pow(max(0.0, 1 - t / 0.32), 2);
+      final right = pathEdge(y) - 0.014 - bend;
+      final width = 0.046 * t + 0.172 * t * t;
+      return Offset(w * (left ? right - width : right), h * y);
     }
-    for (int i = 60; i >= 0; i--) {
-      final t = i / 60;
-      final y = 0.475 + 0.54 * t;
-      lane.lineTo(w * (pathEdge(y) - 0.019 - 0.22 * t * t), h * y);
-    }
-    lane.close();
+
+    final lane = Path()
+      ..addPolygon([
+        for (int i = 0; i <= 60; i++) laneEdge(i / 60, left: false),
+        for (int i = 60; i > 0; i--) laneEdge(i / 60, left: true),
+      ], true);
     final concrete = _tone(const Color(0xFF727971));
     canvas.drawPath(
       lane,
-      paint..shader = ui.Gradient.linear(
-        Offset(0, h * 0.48), Offset(w * 0.28, h),
-        [Color.lerp(concrete, p.haze, 0.20)!, concrete, Color.lerp(concrete, p.darkLand, 0.24)!],
-        [0, 0.66, 1],
-      ),
+      paint
+        ..shader = ui.Gradient.linear(
+          Offset(0, h * laneStart),
+          Offset(0, h * (laneStart + laneDepth)),
+          [
+            concrete.withValues(alpha: 0),
+            concrete.withValues(alpha: 0.46),
+            concrete,
+            Color.lerp(concrete, p.darkLand, 0.24)!,
+          ],
+          [0, 0.15, 0.43, 1],
+        ),
     );
     paint.shader = null;
     canvas.save();
     canvas.clipPath(lane);
     for (int i = 0; i < 130; i++) {
-      final y = 0.49 + rng.nextDouble() * 0.52;
-      final x = pathEdge(y) - rng.nextDouble() * 0.27;
-      final r = scale * (1 + 14 * (y - 0.47) * rng.nextDouble());
-      final wet = _stone(Offset(w * x, h * y), r * 1.45, r * 0.43, rng);
-      canvas.drawPath(wet, paint..color = Color.lerp(concrete, i.isEven ? p.water : p.haze, 0.15 + (y - 0.45) * 0.38 * rng.nextDouble())!);
+      final t = 0.12 + rng.nextDouble() * 0.88;
+      final center = Offset.lerp(
+        laneEdge(t, left: true),
+        laneEdge(t, left: false),
+        rng.nextDouble(),
+      )!;
+      final r = scale * (0.5 + 7.5 * t * rng.nextDouble());
+      final wet = _stone(center, r * 1.45, r * 0.43, rng);
+      final sheen = Color.lerp(
+        concrete,
+        i.isEven ? p.water : p.haze,
+        0.15 + t * 0.23 * rng.nextDouble(),
+      )!;
+      canvas.drawPath(wet, paint..color = sheen.withValues(alpha: min(1.0, t * 2)));
     }
     canvas.restore();
 
