@@ -1248,7 +1248,7 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       lowerPaddy.lineTo(w * pathEdge(y), h * y);
     }
     lowerPaddy.close();
-    final flooded = Color.lerp(p.water, p.haze, 0.52)!;
+    final flooded = Color.lerp(Color.lerp(p.water, p.haze, 0.52), p.land, 0.16)!;
     canvas.drawPath(
       lowerPaddy,
       paint..shader = ui.Gradient.linear(
@@ -1386,7 +1386,7 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
             for (int i = 0; i <= 40; i++) toe(i / 40),
             for (int i = 40; i >= 0; i--) curvedWaterline(i / 40),
           ], true);
-        canvas.drawPath(apron, paint..color = Color.lerp(flooded, p.darkLand, 0.47)!);
+        canvas.drawPath(apron, paint..color = Color.lerp(flooded, p.darkLand, 0.26)!);
       }
       canvas.drawPath(
         wall,
@@ -1421,6 +1421,25 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       }
       canvas.restore();
       canvas.drawPath(strip(spread - 0.006, spread), paint..color = p.land);
+      if (curved) {
+        final tuft = Path();
+        for (int i = 0; i < 68; i++) {
+          final t = rng.nextDouble();
+          final root = crown(t).translate(w * ((rng.nextDouble() - 0.5) * 0.010), 0);
+          final blade = scale * (2.2 + 7 * rng.nextDouble());
+          tuft
+            ..moveTo(root.dx, root.dy)
+            ..relativeQuadraticBezierTo(-blade * 0.18, -blade * 0.72, -blade * 0.31, -blade);
+        }
+        canvas.drawPath(
+          tuft,
+          paint
+            ..color = Color.lerp(p.land, p.accent, 0.55)!
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = max(0.65, scale * 0.83),
+        );
+        paint.style = PaintingStyle.fill;
+      }
 
       final shoots = Path(), reflections = Path();
       final rows = 2 + (depth * 4).round();
@@ -1540,50 +1559,68 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
     canvas.drawPath(wall, paint..color = _tone(const Color(0xFF535950)));
     canvas.save();
     canvas.clipPath(wall);
-    // Smaller stones remain visible in the joints behind the large face stones.
-    for (int i = 0; i < 350; i++) {
-      final x = rng.nextDouble() * 0.43;
-      final center = Offset(w * x, h * (0.35 + rng.nextDouble() * 0.65));
-      final radius = w * (0.003 + rng.nextDouble() * 0.018) * (1 - x);
-      canvas.drawPath(
-        _stone(center, radius, radius * 0.61, rng, angular: true),
-        paint..color = Color.lerp(p.darkLand, p.haze, 0.15 + rng.nextDouble() * 0.25)!,
-      );
+    final stoneRandom = Random(seed + 8189);
+    Offset wallPoint(double x, double course) {
+      final recession = (x / 0.42).clamp(0.0, 1.0);
+      final height = 0.090 - 0.038 * recession;
+      final line = 0.342 + recession * 0.047 + course * height;
+      final warp = 0.012 * sin(x * 47 + course * 1.37);
+      return Offset(w * x, h * (line + warp));
     }
-    // Irregular boulders with narrower infill toward the end of the wall.
-    for (int row = 0; row < 8; row++) {
-      for (double x = -0.035; x < 0.44;) {
-        final size = (0.025 + rng.nextDouble() * 0.078) * (1 - x * 1.22);
-        final cx = x + size * 0.47;
-        final y = h * (0.35 + row * 0.096 + cx * 0.12 + (rng.nextDouble() - 0.5) * 0.035);
-        final stone = _stone(
-          Offset(cx * w, y),
-          w * size * 0.75,
-          h * (0.026 + rng.nextDouble() * 0.036) * (1 - cx * 0.76),
-          rng,
-          angular: true,
-        );
-        x += size * 1.28;
-        final bounds = stone.getBounds();
-        final moss = rng.nextDouble();
+
+    for (int row = 0; row < 16; row++) {
+      var left = row.isEven ? -0.07 : -0.032;
+      while (left < 0.43) {
+        final depth = (left / 0.43).clamp(0.0, 1.0);
+        final width = (0.038 + stoneRandom.nextDouble() * 0.066) * (1 - 0.52 * depth);
+        final right = left + width;
+        final shoulder = (stoneRandom.nextDouble() - 0.5) * width * 0.43;
+        final c = [
+          wallPoint(left + width * 0.055, row + 0.13),
+          wallPoint(left + width * 0.20, row + 0.029),
+          wallPoint(right - width * 0.18, row + 0.043),
+          wallPoint(right - width * 0.035, row + 0.29),
+          wallPoint(right + shoulder - width * 0.09, row + 0.91),
+          wallPoint(left + shoulder + width * 0.18, row + 0.972),
+          wallPoint(left + shoulder + width * 0.044, row + 0.72),
+        ];
+        left = right;
+        final rock = Path()..addPolygon(c, true);
+        final bounds = rock.getBounds();
+        if (bounds.top >= h || bounds.bottom <= h * 0.35) continue;
         final base = Color.lerp(
-          _tone(const Color(0xFF646A60)),
-          moss > 0.60 ? p.land : p.haze,
-          0.10 + rng.nextDouble() * 0.25,
+          _tone(const Color(0xFF393C36)),
+          _tone(const Color(0xFF777B6F)),
+          0.10 + stoneRandom.nextDouble() * 0.76,
         )!;
-        canvas.drawPath(stone.shift(Offset(0, scale * 1.6)), paint..color = p.darkLand);
         canvas.drawPath(
-          stone,
+          rock,
           paint
+            ..color = const Color(0xFFFFFFFF)
             ..shader = ui.Gradient.linear(
-              bounds.topLeft, bounds.bottomRight,
-              [Color.lerp(base, p.haze, 0.23)!, base, Color.lerp(base, p.darkLand, 0.44)!],
-              [0, 0.43, 1],
+              bounds.topLeft,
+              bounds.bottomRight,
+              [Color.lerp(base, p.haze, 0.19)!, base, Color.lerp(base, p.darkLand, 0.52)!],
+              [0, 0.55, 1],
             ),
         );
         paint.shader = null;
+        canvas.save();
+        canvas.clipPath(rock);
+        final lichen = Path();
+        for (int i = 0; i < 8; i++) {
+          final fleck = Offset(
+            bounds.left + bounds.width * stoneRandom.nextDouble(),
+            bounds.top + bounds.height * stoneRandom.nextDouble(),
+          );
+          final radius = w * (0.0009 + stoneRandom.nextDouble() * 0.0036);
+          lichen.addOval(Rect.fromCenter(center: fleck, width: radius, height: radius * 0.51));
+        }
+        canvas.drawPath(lichen, paint..color = p.haze.withValues(alpha: 0.25));
+        canvas.restore();
       }
     }
+
     canvas.restore();
     canvas.drawPath(
       crown,
