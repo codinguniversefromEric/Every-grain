@@ -428,6 +428,147 @@ class _LukangLanePainter extends CustomPainter {
       );
     }
 
+    // Projecting jamb and lintel share the opening's inner edge and threshold.
+    const pierLight = Color(0xFFBE785B);
+    const pierShade = Color(0xFF8B4E39);
+    masonry(
+      point(0.694, 0.310),
+      point(0.718, 0.282),
+      point(0.721, 0.900),
+      point(0.696, 0.882),
+      mortar: const Color(0xFF8F6A53),
+      brick: pierLight,
+      courses: 25,
+      columns: 1,
+    );
+    masonry(
+      point(0.718, 0.282),
+      point(0.735, 0.298),
+      point(0.737, 0.893),
+      point(0.721, 0.900),
+      mortar: const Color(0xFF695143),
+      brick: pierShade,
+      courses: 25,
+      columns: 1,
+    );
+    plane([
+      point(0.608, 0.407),
+      point(0.695, 0.320),
+      point(0.718, 0.331),
+      point(0.626, 0.430),
+    ], const Color(0xFFF0C3A3));
+    plane([
+      point(0.626, 0.430),
+      point(0.718, 0.331),
+      point(0.704, 0.360),
+      point(0.630, 0.446),
+    ], const Color(0xFF835640));
+    plane([
+      point(0.604, 0.825),
+      point(0.684, 0.904),
+      point(0.722, 0.907),
+      point(0.705, 0.921),
+      point(0.672, 0.917),
+      point(0.599, 0.841),
+    ], const Color(0xFF756153));
+
+    // A shallow wooden case stands proud of the brick, under its own hood.
+    plane([
+      point(0.757, 0.327),
+      point(0.807, 0.301),
+      point(0.826, 0.465),
+      point(0.781, 0.511),
+      point(0.758, 0.483),
+    ], const Color(0x64402821));
+    plane([
+      point(0.744, 0.332),
+      point(0.762, 0.319),
+      point(0.767, 0.506),
+      point(0.747, 0.491),
+    ], const Color(0xFF674639));
+    plane([
+      point(0.816, 0.294),
+      point(0.831, 0.303),
+      point(0.835, 0.476),
+      point(0.821, 0.483),
+    ], const Color(0xFF765144));
+    plane([
+      point(0.751, 0.488),
+      point(0.820, 0.462),
+      point(0.835, 0.476),
+      point(0.766, 0.510),
+    ], const Color(0xFFA17559));
+    plane([
+      point(0.729, 0.357),
+      point(0.789, 0.285),
+      point(0.815, 0.282),
+      point(0.839, 0.300),
+      point(0.777, 0.351),
+    ], const Color(0xFF473A32));
+    plane([
+      point(0.729, 0.357),
+      point(0.789, 0.285),
+      point(0.792, 0.293),
+      point(0.738, 0.359),
+    ], const Color(0xFF8C7666));
+
+    // The smaller awning covers a noticeboard and is braced back to the facade.
+    final notice = [
+      point(0.494, 0.552),
+      point(0.591, 0.455),
+      point(0.592, 0.708),
+      point(0.490, 0.689),
+    ];
+    plane(notice, const Color(0xFF47362F));
+    plane([
+      point(0.501, 0.557),
+      point(0.583, 0.476),
+      point(0.585, 0.695),
+      point(0.500, 0.678),
+    ], const Color(0xFF7B6353));
+    plane([
+      point(0.510, 0.576),
+      point(0.548, 0.549),
+      point(0.547, 0.659),
+      point(0.509, 0.663),
+    ], const Color(0xFFB6A189));
+    plane([
+      point(0.553, 0.527),
+      point(0.575, 0.509),
+      point(0.576, 0.662),
+      point(0.554, 0.664),
+    ], const Color(0xFF99816C));
+    plane([
+      point(0.454, 0.510),
+      point(0.605, 0.352),
+      point(0.606, 0.390),
+      point(0.462, 0.524),
+    ], const Color(0xFF594037));
+    final timber = Paint()
+      ..strokeWidth = 3.5
+      ..color = const Color(0xFF604236);
+    for (final (base, outer) in [
+      (point(0.501, 0.565), point(0.471, 0.506)),
+      (point(0.589, 0.488), point(0.559, 0.407)),
+    ]) {
+      canvas.drawLine(base, outer, timber);
+      canvas.drawLine(outer, base.translate(12, -33), timber);
+    }
+
+    final wallFoot = Path()
+      ..moveTo(w * 0.468, h * 0.741)
+      ..lineTo(w * 0.605, h * 0.817)
+      ..lineTo(w * 0.680, h * 0.902)
+      ..lineTo(w * 0.722, h * 0.912)
+      ..lineTo(w * 0.773, h * 0.943);
+    canvas.drawPath(
+      wallFoot,
+      Paint()
+        ..color = const Color(0xA16B4D40)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.35,
+    );
+
     final drainpipe = Path()
       ..moveTo(w * 0.577, h * 0.211)
       ..lineTo(w * 0.573, h * 0.252)
@@ -701,6 +842,78 @@ class _LukangLanePainter extends CustomPainter {
           ..strokeWidth = 1,
       );
     }
+    // Two parked scooters sit below the bridge, against the shaded wall.
+    for (final (x, y, k) in [(0.424, 0.711, 0.76), (0.451, 0.739, 1.0)]) {
+      final ground = point(x, y);
+      final scale = w * k / 960;
+      Offset part(double dx, double dy) =>
+          ground.translate(dx * scale, dy * scale);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: part(3, 0),
+          width: 31 * scale,
+          height: 5 * scale,
+        ),
+        paint..color = const Color(0x64412F2B),
+      );
+      for (final dx in [-8.0, 10.0]) {
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: part(dx, -5),
+            width: 8 * scale,
+            height: 12 * scale,
+          ),
+          paint..color = const Color(0xFF302D2E),
+        );
+      }
+      plane([
+        part(-12, -10),
+        part(-13, -27),
+        part(-8, -37),
+        part(0, -34),
+        part(4, -26),
+        part(17, -23),
+        part(17, -14),
+        part(10, -6),
+      ], const Color(0xFF494A4C));
+      plane([
+        part(-8, -34),
+        part(0, -30),
+        part(3, -24),
+        part(15, -23),
+        part(16, -19),
+        part(3, -20),
+        part(-3, -25),
+      ], const Color(0xFF8A8A85));
+      plane([
+        part(2, -27),
+        part(15, -27),
+        part(17, -24),
+        part(5, -23),
+      ], const Color(0xFF2E3031));
+      plane([
+        part(13, -20),
+        part(18, -20),
+        part(17, -16),
+        part(13, -17),
+      ], const Color(0xFF884239));
+      canvas.drawLine(
+        part(-7, -36),
+        part(-13, -45),
+        paint
+          ..color = const Color(0xFF46494A)
+          ..strokeWidth = 1.3 * scale,
+      );
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: part(-14, -46),
+          width: 7 * scale,
+          height: 4 * scale,
+        ),
+        paint..color = const Color(0xFFAFB6AF),
+      );
+    }
+
     for (final (x, y, extent) in [
       (0.831, 0.940, 0.046),
       (0.922, 0.975, 0.051),
