@@ -284,12 +284,88 @@ class _LukangLanePainter extends CustomPainter {
     }
     canvas.restore();
 
-    plane([
-      point(0.519, 0.109),
-      point(0.682, 0.014),
+    final upperWall = polygon([
+      point(0.506, 0.105),
+      point(0.532, 0.092),
+      point(0.543, 0.151),
+      point(0.583, 0.136),
+      point(0.634, 0.013),
+      point(0.740, -0.025),
+      point(0.711, 0.168),
       point(0.643, 0.852),
       point(0.461, 0.741),
-    ], const Color(0xFF6F685D));
+    ]);
+    canvas.drawPath(
+      upperWall,
+      paint
+        ..color = const Color(0xFFFFFFFF)
+        ..shader = const LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [Color(0xFF918778), Color(0xFF645E55), Color(0xFF58514A)],
+        ).createShader(Rect.fromLTRB(w * 0.46, 0, w * 0.72, h * 0.76)),
+    );
+    paint.shader = null;
+    canvas.save();
+    canvas.clipPath(upperWall);
+    final plasterRandom = Random(1702);
+    for (int patch = 0; patch < 116; patch++) {
+      final center = point(
+        0.474 + plasterRandom.nextDouble() * 0.244,
+        0.055 + plasterRandom.nextDouble() * 0.638,
+      );
+      final radius = 1 + plasterRandom.nextDouble() * 10;
+      canvas.drawOval(
+        Rect.fromCenter(center: center, width: radius, height: radius * 1.6),
+        paint
+          ..color =
+              (patch.isEven ? const Color(0xFFB3A695) : const Color(0xFF4B443C))
+                  .withValues(alpha: 0.12 + plasterRandom.nextDouble() * 0.13),
+      );
+    }
+    canvas.restore();
+
+    // A roof plane caps the plaster instead of leaving an exposed diagonal sheet.
+    final eaveInside = point(0.548, 0.224);
+    final eaveOutside = point(0.597, 0.211);
+    final roofNearInside = point(0.642, -0.02);
+    final roofNearOutside = point(0.733, -0.02);
+    plane([
+      eaveInside,
+      eaveOutside,
+      roofNearOutside,
+      roofNearInside,
+    ], const Color(0xFF4B3D34));
+    for (int rafter = 1; rafter <= 8; rafter++) {
+      final depth = rafter / 9;
+      canvas.drawLine(
+        Offset.lerp(eaveInside, roofNearInside, depth)!,
+        Offset.lerp(eaveOutside, roofNearOutside, depth)!,
+        paint
+          ..color = const Color(0xFF79604C)
+          ..strokeWidth = 1.7 + depth * 1.4,
+      );
+    }
+    canvas.drawLine(
+      eaveOutside,
+      roofNearOutside,
+      paint
+        ..color = const Color(0xFF65594A)
+        ..strokeWidth = 5,
+    );
+    final wallJoint = Path()
+      ..moveTo(w * 0.535, h * 0.127)
+      ..lineTo(w * 0.519, h * 0.242)
+      ..lineTo(w * 0.501, h * 0.441);
+    canvas.drawPath(
+      wallJoint,
+      paint
+        ..color = const Color(0x456E5141)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+    paint.style = PaintingStyle.fill;
+
     masonry(
       point(0.485, 0.470),
       point(0.716, 0.095),
@@ -352,7 +428,9 @@ class _LukangLanePainter extends CustomPainter {
     }
 
     final drainpipe = Path()
-      ..moveTo(w * 0.556, h * 0.263)
+      ..moveTo(w * 0.577, h * 0.211)
+      ..lineTo(w * 0.573, h * 0.252)
+      ..quadraticBezierTo(w * 0.572, h * 0.261, w * 0.566, h * 0.260)
       ..lineTo(w * 0.496, h * 0.252)
       ..quadraticBezierTo(w * 0.489, h * 0.25, w * 0.489, h * 0.270)
       ..lineTo(w * 0.469, h * 0.726)
@@ -372,6 +450,21 @@ class _LukangLanePainter extends CustomPainter {
         ..strokeWidth = 3,
     );
     paint.style = PaintingStyle.fill;
+
+    for (final y in [0.325, 0.435, 0.546, 0.663]) {
+      final x = 0.489 + (0.469 - 0.489) * (y - 0.270) / (0.726 - 0.270);
+      canvas.drawLine(
+        point(x - 0.005, y),
+        point(x + 0.005, y - 0.002),
+        paint
+          ..color = const Color(0xFF605448)
+          ..strokeWidth = 2.3,
+      );
+    }
+    canvas.drawOval(
+      Rect.fromCenter(center: point(0.473, 0.743), width: 4, height: 2.6),
+      paint..color = const Color(0xFF423830),
+    );
 
     final lamp = point(0.646, 0.309);
     if (lampOn) {
