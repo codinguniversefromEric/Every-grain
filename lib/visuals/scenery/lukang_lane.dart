@@ -467,6 +467,173 @@ class _LukangLanePainter extends CustomPainter {
       paint..color = const Color(0xFF423830),
     );
 
+    // The cables leave a junction under the crossing and follow the eave.
+    final crossingAnchor = point(0.423, 0.345);
+    final eaveAnchor = point(0.626, 0.066);
+    final conduit = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    for (int i = 0; i < 4; i++) {
+      final spacing = i * h * 0.0061;
+      final wire = Path()
+        ..moveTo(crossingAnchor.dx, crossingAnchor.dy + spacing)
+        ..cubicTo(
+          w * 0.484,
+          h * 0.309 + spacing,
+          w * 0.574,
+          h * 0.177 + spacing,
+          eaveAnchor.dx,
+          eaveAnchor.dy + spacing * 0.44,
+        )
+        ..quadraticBezierTo(
+          w * 0.660,
+          h * 0.033 + spacing * 0.34,
+          w * 0.694,
+          h * -0.022 + spacing * 0.27,
+        );
+      canvas.drawPath(
+        wire.shift(const Offset(0.7, 1)),
+        conduit
+          ..color = const Color(0x8640342C)
+          ..strokeWidth = 1.2,
+      );
+      canvas.drawPath(
+        wire,
+        conduit
+          ..color = const Color(0xFFC6BDB0)
+          ..strokeWidth = i == 1 ? 1.32 : 0.77,
+      );
+    }
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: crossingAnchor.translate(-0.9, h * 0.009),
+          width: 4.9,
+          height: h * 0.024,
+        ),
+        const Radius.circular(1.3),
+      ),
+      paint..color = const Color(0xFF635346),
+    );
+    for (final y in [0.345, 0.361]) {
+      canvas.drawCircle(
+        point(0.422, y),
+        0.85,
+        paint..color = const Color(0xFFB9AC96),
+      );
+    }
+    final junction = point(0.479, 0.298);
+    canvas.drawOval(
+      Rect.fromCenter(center: junction, width: 8, height: 5),
+      paint..color = const Color(0xFF544539),
+    );
+    final returnWire = Path()
+      ..moveTo(crossingAnchor.dx, crossingAnchor.dy + 3)
+      ..quadraticBezierTo(w * 0.457, h * 0.314, junction.dx, junction.dy)
+      ..cubicTo(
+        w * 0.493,
+        h * 0.348,
+        w * 0.516,
+        h * 0.353,
+        w * 0.527,
+        h * 0.299,
+      );
+    canvas.drawPath(
+      returnWire,
+      conduit
+        ..color = const Color(0xFF594C42)
+        ..strokeWidth = 1.25,
+    );
+
+    // Brick-mounted junction box and camera, with a short loop into the bracket.
+    final box = point(0.858, 0.121);
+    final mount = [
+      point(0.896, 0.098),
+      point(0.902, 0.093),
+      point(0.903, 0.126),
+      point(0.897, 0.132),
+    ];
+    final bracket = [
+      point(0.899, 0.109),
+      point(0.875, 0.126),
+      point(0.876, 0.135),
+      point(0.901, 0.118),
+    ];
+    final housing = [
+      point(0.862, 0.104),
+      point(0.875, 0.078),
+      point(0.898, 0.075),
+      point(0.888, 0.101),
+      point(0.875, 0.117),
+    ];
+    for (final component in [mount, bracket, housing]) {
+      plane([
+        for (final vertex in component) vertex.translate(w * 0.021, h * 0.029),
+      ], const Color(0x4D382620));
+    }
+    plane(mount, const Color(0xFF5C6258));
+    plane(bracket, const Color(0xFF979B88));
+    plane(housing, const Color(0xFFDFDCC4));
+    plane([
+      point(0.862, 0.104),
+      point(0.875, 0.117),
+      point(0.887, 0.103),
+      point(0.874, 0.093),
+    ], const Color(0xFF4C514A));
+    canvas.drawOval(
+      Rect.fromCenter(center: point(0.8742, 0.1055), width: 4.8, height: 4),
+      paint..color = const Color(0xFF202824),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: point(0.8738, 0.105), width: 1.7, height: 1.4),
+      paint..color = const Color(0xFF9FA6A1),
+    );
+    plane([
+      box.translate(-10, -3),
+      box.translate(3, -10),
+      box.translate(4, 9),
+      box.translate(-9, 16),
+    ], const Color(0xFFC4C4A7));
+    plane([
+      box.translate(3, -10),
+      box.translate(7, -7),
+      box.translate(8, 10),
+      box.translate(4, 9),
+    ], const Color(0xFF858671));
+    final cameraLead = Path()
+      ..moveTo(box.dx + 6, box.dy + 8)
+      ..cubicTo(
+        w * 0.876,
+        h * 0.176,
+        w * 0.902,
+        h * 0.167,
+        w * 0.898,
+        h * 0.124,
+      )
+      ..quadraticBezierTo(w * 0.891, h * 0.109, w * 0.886, h * 0.104);
+    canvas.drawPath(
+      cameraLead,
+      conduit
+        ..color = const Color(0xFF4D4437)
+        ..strokeWidth = 1.4,
+    );
+    final incoming = Path()
+      ..moveTo(w * 0.841, 0)
+      ..cubicTo(
+        w * 0.835,
+        h * 0.059,
+        w * 0.842,
+        h * 0.13,
+        box.dx - 4,
+        box.dy - 5,
+      );
+    canvas.drawPath(
+      incoming,
+      conduit
+        ..color = const Color(0xFF6C6252)
+        ..strokeWidth = 1.25,
+    );
+
     final lamp = point(0.646, 0.309);
     if (lampOn) {
       final pool = Rect.fromCircle(
