@@ -603,8 +603,8 @@ class _SceneryPainter extends CustomPainter {
         _drawRollingHills(canvas, size, p, distantBlue, 0.63, h * 0.285,
             h * 0.115, rng);
         _drawMistBand(canvas, size, h * 0.33, h * 0.059, p, 0.27);
-        _drawRollingHills(canvas, size, p, middleGreen, 0.66, h * 0.365,
-            h * 0.13, rng);
+        _drawRollingHills(canvas, size, p, middleGreen, 0.72, h * 0.365,
+            h * 0.13, rng, forested: true);
         _drawMistBand(canvas, size, h * 0.407, h * 0.05, p, 0.31);
         _drawRollingHills(canvas, size, p, p.nearMountain, 0.58, h * 0.452,
             h * 0.075, rng, forested: true);

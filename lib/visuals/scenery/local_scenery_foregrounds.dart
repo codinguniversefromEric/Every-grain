@@ -1107,13 +1107,19 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
 
     const laneStart = Offset(0.376, 0.438);
     const laneLeftMiddle = Offset(0.382, 0.719);
-    const laneRightMiddle = Offset(0.574, 0.719);
     const laneLeftEnd = Offset(0.282, 1.015);
     const laneRightEnd = Offset(0.752, 1.015);
-    double pathEdge(double y) => trace(
-      laneStart, laneRightMiddle, laneRightEnd,
+    double laneRightX(double t) {
+      final v = 1 - t;
+      return laneStart.dx * v * v * v +
+          3 * 0.565 * t * v * v +
+          3 * 0.460 * t * t * v +
+          laneRightEnd.dx * t * t * t;
+    }
+
+    double pathEdge(double y) => laneRightX(
       ((y - laneStart.dy) / (laneRightEnd.dy - laneStart.dy)).clamp(0.0, 1.0),
-    ).dx / w;
+    );
     final grade = Path()
       ..moveTo(0, h * 0.46)
       ..quadraticBezierTo(w * 0.40, h * 0.41, w, h * 0.55)
@@ -1437,12 +1443,9 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       paint.style = PaintingStyle.fill;
     }
 
-    Offset laneEdge(double t, {required bool left}) => trace(
-      laneStart,
-      left ? laneLeftMiddle : laneRightMiddle,
-      left ? laneLeftEnd : laneRightEnd,
-      t,
-    );
+    Offset laneEdge(double t, {required bool left}) => left
+        ? trace(laneStart, laneLeftMiddle, laneLeftEnd, t)
+        : Offset(w * laneRightX(t), h * (laneStart.dy + (laneRightEnd.dy - laneStart.dy) * t));
 
     final lane = Path()
       ..addPolygon([
@@ -1537,18 +1540,30 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
     canvas.drawPath(wall, paint..color = _tone(const Color(0xFF535950)));
     canvas.save();
     canvas.clipPath(wall);
-    for (int row = 0; row < (h * 0.72 / (scale * 13)).ceil(); row++) {
-      final step = (20 + row * 0.65) * scale;
-      for (double x = -step; x < w * 0.42; x += step) {
-        final cx = x + step * (row.isEven ? 0.28 : 0.72) + (rng.nextDouble() - 0.5) * step * 0.29;
-        final y = h * (0.35 + 0.12 * cx / w) + row * scale * 13 + (rng.nextDouble() - 0.5) * scale * 4;
+    // Smaller stones remain visible in the joints behind the large face stones.
+    for (int i = 0; i < 350; i++) {
+      final x = rng.nextDouble() * 0.43;
+      final center = Offset(w * x, h * (0.35 + rng.nextDouble() * 0.65));
+      final radius = w * (0.003 + rng.nextDouble() * 0.018) * (1 - x);
+      canvas.drawPath(
+        _stone(center, radius, radius * 0.61, rng, angular: true),
+        paint..color = Color.lerp(p.darkLand, p.haze, 0.15 + rng.nextDouble() * 0.25)!,
+      );
+    }
+    // Irregular boulders with narrower infill toward the end of the wall.
+    for (int row = 0; row < 8; row++) {
+      for (double x = -0.035; x < 0.44;) {
+        final size = (0.025 + rng.nextDouble() * 0.078) * (1 - x * 1.22);
+        final cx = x + size * 0.47;
+        final y = h * (0.35 + row * 0.096 + cx * 0.12 + (rng.nextDouble() - 0.5) * 0.035);
         final stone = _stone(
-          Offset(cx, y),
-          step * (0.43 + rng.nextDouble() * 0.20),
-          scale * (5.5 + rng.nextDouble() * 2.7),
+          Offset(cx * w, y),
+          w * size * 0.75,
+          h * (0.026 + rng.nextDouble() * 0.036) * (1 - cx * 0.76),
           rng,
           angular: true,
         );
+        x += size * 1.28;
         final bounds = stone.getBounds();
         final moss = rng.nextDouble();
         final base = Color.lerp(
@@ -1577,6 +1592,51 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 6 * scale,
     );
+
+    // The near tree frames the slope and places the terraces behind it.
+    final treeRandom = Random(seed + 1297);
+    final branch = Path()
+      ..moveTo(w * 0.012, h * 0.315)
+      ..cubicTo(w * 0.037, h * 0.206, w * 0.090, h * 0.100, w * 0.185, h * -0.026)
+      ..moveTo(w * 0.039, h * 0.237)
+      ..quadraticBezierTo(w * 0.065, h * 0.127, 0, h * 0.061)
+      ..moveTo(w * 0.092, h * 0.135)
+      ..quadraticBezierTo(w * 0.169, h * 0.109, w * 0.277, h * 0.014);
+    canvas.drawPath(
+      branch,
+      paint
+        ..color = Color.lerp(p.darkLand, p.tree, 0.15)!
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = scale * 9,
+    );
+    paint.style = PaintingStyle.fill;
+    for (final (cx, cy, reach) in [
+      (0.022, 0.066, 0.11),
+      (0.106, 0.022, 0.14),
+      (0.224, 0.046, 0.17),
+      (0.340, 0.014, 0.15),
+      (0.061, 0.174, 0.072),
+    ]) {
+      for (int i = 0; i < 95; i++) {
+        final angle = treeRandom.nextDouble() * pi * 2;
+        final radius = sqrt(treeRandom.nextDouble()) * reach;
+        final center = Offset(w * (cx + radius * cos(angle)), h * (cy + radius * sin(angle) * 0.65));
+        final length = scale * (5 + treeRandom.nextDouble() * 13);
+        final tip = center.translate(cos(angle) * length, sin(angle) * length);
+        final leaf = Path()
+          ..moveTo(center.dx, center.dy)
+          ..quadraticBezierTo(center.dx - length * 0.24, center.dy - length * 0.75, tip.dx, tip.dy)
+          ..quadraticBezierTo(center.dx + length * 0.49, center.dy + length * 0.35, center.dx, center.dy)
+          ..close();
+        canvas.drawPath(
+          leaf,
+          paint..color = Color.lerp(
+            p.darkLand, p.accent, 0.13 + treeRandom.nextDouble() * 0.55,
+          )!,
+        );
+      }
+    }
   }
 
   Path _nearRiceWater(Size size) {
