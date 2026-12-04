@@ -1104,7 +1104,41 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       ..lineTo(w, h)
       ..lineTo(0, h)
       ..close();
-    canvas.drawPath(grade, paint..color = Color.lerp(p.darkLand, p.land, 0.48)!);
+    final vegetation = Random(seed + 561);
+    final wetTurf = Color.lerp(p.darkLand, p.land, 0.47)!;
+    canvas.drawPath(
+      grade,
+      paint..shader = ui.Gradient.linear(
+        Offset(0, h * 0.44), Offset(0, h),
+        [Color.lerp(wetTurf, p.haze, 0.17)!, wetTurf],
+      ),
+    );
+    paint.shader = null;
+    canvas.save();
+    canvas.clipPath(grade);
+    for (int i = 0; i < 460; i++) {
+      final y = 0.45 + vegetation.nextDouble() * 0.55;
+      final x = vegetation.nextDouble() * pathEdge(y);
+      final depth = ((y - 0.45) / 0.55);
+      final size = scale * (1.1 + 5.8 * depth * depth) *
+          (0.52 + vegetation.nextDouble() * 0.75);
+      final root = Offset(w * x, h * y);
+      final leaf = Path()
+        ..moveTo(root.dx - size * 0.55, root.dy - size * 0.50)
+        ..quadraticBezierTo(root.dx, root.dy - size * 0.27, root.dx, root.dy)
+        ..relativeQuadraticBezierTo(size * 0.22, -size * 0.60, size * 0.49, -size * 0.88);
+      canvas.drawPath(
+        leaf,
+        paint
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = max(0.45, scale * (0.52 + depth * 0.35))
+          ..color = Color.lerp(
+            wetTurf, i.isEven ? p.accent : p.darkLand, 0.15 + depth * 0.40,
+          )!,
+      );
+    }
+    canvas.restore();
+    paint.style = PaintingStyle.fill;
 
     for (int tier = 0; tier < 6; tier++) {
       final depth = tier / 5;
@@ -1145,7 +1179,7 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
         final radius = w * (0.006 + depth * 0.010) * (0.65 + rng.nextDouble() * 0.55);
         canvas.drawPath(
           _stone(center, radius, h * rise * 0.43, rng, angular: true),
-          paint..color = Color.lerp(p.darkLand, p.haze, 0.17 + rng.nextDouble() * 0.37)!,
+          paint..color = Color.lerp(p.darkLand, p.haze, 0.10 + (0.20 + depth * 0.24) * rng.nextDouble())!,
         );
       }
       canvas.restore();
@@ -1167,8 +1201,8 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
             ..relativeLineTo(-height * 0.15, height * 0.36);
         }
       }
-      canvas.drawPath(reflections, paint..style = PaintingStyle.stroke..strokeWidth = max(0.48, scale * 0.65)..color = p.tree.withValues(alpha: 0.31));
-      canvas.drawPath(shoots, paint..strokeWidth = max(0.63, scale * 0.92)..color = Color.lerp(p.tree, p.accent, 0.20)!);
+      canvas.drawPath(reflections, paint..style = PaintingStyle.stroke..strokeWidth = max(0.35, scale * (0.39 + depth * 0.31))..color = p.tree.withValues(alpha: 0.13 + depth * 0.19));
+      canvas.drawPath(shoots, paint..strokeWidth = max(0.43, scale * (0.52 + depth * 0.48))..color = Color.lerp(Color.lerp(p.water, p.haze, 0.25), p.tree, 0.54 + depth * 0.32)!);
       paint.style = PaintingStyle.fill;
     }
 
@@ -1190,7 +1224,15 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
     }
     lane.close();
     final concrete = _tone(const Color(0xFF727971));
-    canvas.drawPath(lane, paint..color = concrete);
+    canvas.drawPath(
+      lane,
+      paint..shader = ui.Gradient.linear(
+        Offset(0, h * 0.48), Offset(w * 0.28, h),
+        [Color.lerp(concrete, p.haze, 0.20)!, concrete, Color.lerp(concrete, p.darkLand, 0.24)!],
+        [0, 0.66, 1],
+      ),
+    );
+    paint.shader = null;
     canvas.save();
     canvas.clipPath(lane);
     for (int i = 0; i < 130; i++) {
@@ -1198,7 +1240,7 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       final x = pathEdge(y) - rng.nextDouble() * 0.27;
       final r = scale * (1 + 14 * (y - 0.47) * rng.nextDouble());
       final wet = _stone(Offset(w * x, h * y), r * 1.45, r * 0.43, rng);
-      canvas.drawPath(wet, paint..color = Color.lerp(concrete, i.isEven ? p.water : p.haze, 0.22 + rng.nextDouble() * 0.39)!);
+      canvas.drawPath(wet, paint..color = Color.lerp(concrete, i.isEven ? p.water : p.haze, 0.15 + (y - 0.45) * 0.38 * rng.nextDouble())!);
     }
     canvas.restore();
 
@@ -1212,26 +1254,35 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
     canvas.save();
     canvas.clipPath(wall);
     for (int row = 0; row < (h * 0.5 / (scale * 13)).ceil(); row++) {
-      final step = 24 * scale;
+      final step = (20 + row * 0.65) * scale;
       for (double x = -step; x < w * 0.42; x += step) {
-        final cx = x + step * (row.isEven ? 0.28 : 0.72);
-        final y = h * (0.52 + 0.32 * cx / w) + row * scale * 13;
+        final cx = x + step * (row.isEven ? 0.28 : 0.72) + (rng.nextDouble() - 0.5) * step * 0.29;
+        final y = h * (0.52 + 0.32 * cx / w) + row * scale * 13 + (rng.nextDouble() - 0.5) * scale * 4;
         final stone = _stone(
           Offset(cx, y),
-          step * 0.49,
-          scale * 5.9,
+          step * (0.43 + rng.nextDouble() * 0.20),
+          scale * (5.5 + rng.nextDouble() * 2.7),
           rng,
           angular: true,
         );
+        final bounds = stone.getBounds();
+        final moss = rng.nextDouble();
+        final base = Color.lerp(
+          _tone(const Color(0xFF646A60)),
+          moss > 0.60 ? p.land : p.haze,
+          0.10 + rng.nextDouble() * 0.25,
+        )!;
+        canvas.drawPath(stone.shift(Offset(0, scale * 1.6)), paint..color = p.darkLand);
         canvas.drawPath(
           stone,
-          Paint()
-            ..color = Color.lerp(
-              _tone(const Color(0xFF646B61)),
-              p.haze,
-              rng.nextDouble() * 0.28,
-            )!,
+          paint
+            ..shader = ui.Gradient.linear(
+              bounds.topLeft, bounds.bottomRight,
+              [Color.lerp(base, p.haze, 0.23)!, base, Color.lerp(base, p.darkLand, 0.44)!],
+              [0, 0.43, 1],
+            ),
         );
+        paint.shader = null;
       }
     }
     canvas.restore();
