@@ -163,7 +163,7 @@ class _LukangLanePainter extends CustomPainter {
     );
     const floorFar = 7.4, floorNear = 0.62;
     Offset pavingPoint(double across, double towardCamera) => project(
-      -0.085 + 0.76 * across,
+      -0.085 + 1.14 * across,
       0,
       floorFar + (floorNear - floorFar) * towardCamera,
     );
@@ -415,7 +415,35 @@ class _LukangLanePainter extends CustomPainter {
     }
 
     facade(2.75, 1, const Color(0xFF71584A), const Color(0xFFAA624C), 13);
-    facade(1, 0.56, const Color(0xFF9C7F69), const Color(0xFFC37C5E), 4);
+    // Beyond the doorway corner the wall turns away across the lane.
+    const returnHeight = 1.22;
+    Offset returnPoint(double along, double elevation, [double outset = 0]) =>
+        project(wallX + 0.68 * along, elevation, 1 + 0.45 * along - outset);
+    Offset returnSurface(double along, double down) =>
+        returnPoint(along, returnHeight * (1 - down));
+    masonry(
+      returnSurface(0, 0),
+      returnSurface(1, 0),
+      returnSurface(1, 1),
+      returnSurface(0, 1),
+      mortar: const Color(0xFF92715B),
+      brick: const Color(0xFFBA795E),
+      courses: 36,
+      columns: 14,
+      projection: returnSurface,
+    );
+    plane([
+      project(wallX, 0.028, 2.75),
+      project(wallX, 0.028, 1),
+      project(wallX, 0, 1),
+      project(wallX, 0, 2.75),
+    ], const Color(0xFF735A4A));
+    plane([
+      returnPoint(0, 0.028),
+      returnPoint(1, 0.028),
+      returnPoint(1, 0),
+      returnPoint(0, 0),
+    ], const Color(0xFF92715B));
 
     const doorFar = 1.47, doorNear = 1.02;
     const sillHeight = 0.034, lintelHeight = 0.568;
@@ -504,62 +532,61 @@ class _LukangLanePainter extends CustomPainter {
       point(0.607, 0.369),
       point(0.455, 0.510),
     ], const Color(0xFF533B31));
+    // The timber case and its hood sit on the turned face of the building.
+    const windowLeft = 0.074, windowRight = 0.218;
+    const windowTop = 0.606, windowBottom = 0.392;
+    const caseDepth = 0.033;
+    List<Offset> windowFace(double inset, double top, double bottom) => [
+      returnPoint(windowLeft, top, inset),
+      returnPoint(windowRight, top, inset),
+      returnPoint(windowRight, bottom, inset),
+      returnPoint(windowLeft, bottom, inset),
+    ];
+    final back = windowFace(0, windowTop, windowBottom);
+    final boxFace = windowFace(caseDepth, windowTop, windowBottom);
     plane([
-      point(0.757, 0.332),
-      point(0.823, 0.285),
-      point(0.826, 0.472),
-      point(0.762, 0.511),
-    ], const Color(0xFF473630));
+      returnPoint(windowLeft, windowTop - 0.025),
+      returnPoint(windowRight + 0.026, windowTop - 0.066),
+      returnPoint(windowRight + 0.041, windowBottom - 0.070),
+      returnPoint(windowLeft, windowBottom),
+    ], const Color(0x6037221D));
+    plane([back[0], boxFace[0], boxFace[3], back[3]], const Color(0xFF725045));
+    plane([back[3], boxFace[3], boxFace[2], back[2]], const Color(0xFFAF795E));
+    plane(boxFace, const Color(0xFF614237));
+    plane([
+      returnPoint(windowLeft + 0.012, windowTop - 0.027, caseDepth),
+      returnPoint(windowRight - 0.012, windowTop - 0.027, caseDepth),
+      returnPoint(windowRight - 0.012, windowBottom + 0.023, caseDepth),
+      returnPoint(windowLeft + 0.012, windowBottom + 0.023, caseDepth),
+    ], const Color(0xFF42322C));
     for (int bar = 1; bar < 5; bar++) {
-      final t = bar / 5;
+      final x = windowLeft + (windowRight - windowLeft) * bar / 5;
       canvas.drawLine(
-        Offset.lerp(point(0.761, 0.340), point(0.820, 0.299), t)!,
-        Offset.lerp(point(0.767, 0.494), point(0.821, 0.458), t)!,
+        returnPoint(x, windowTop - 0.026, caseDepth + 0.001),
+        returnPoint(x, windowBottom + 0.019, caseDepth + 0.001),
         paint
-          ..color = const Color(0xFF876052)
-          ..strokeWidth = 2.7,
+          ..color = const Color(0xFF9C6C56)
+          ..strokeWidth = 2.4,
       );
     }
-
-    // A shallow wooden case stands proud of the brick, under its own hood.
+    final hoodLeft = returnPoint(windowLeft - 0.015, windowTop + 0.002, 0.067);
+    final hoodRight = returnPoint(
+      windowRight + 0.018,
+      windowTop + 0.002,
+      0.067,
+    );
     plane([
-      point(0.757, 0.327),
-      point(0.807, 0.301),
-      point(0.826, 0.465),
-      point(0.781, 0.511),
-      point(0.758, 0.483),
-    ], const Color(0x64402821));
+      returnPoint(windowLeft - 0.015, windowTop + 0.058),
+      returnPoint(windowRight + 0.018, windowTop + 0.058),
+      hoodRight,
+      hoodLeft,
+    ], const Color(0xFF665042));
     plane([
-      point(0.744, 0.332),
-      point(0.762, 0.319),
-      point(0.767, 0.506),
-      point(0.747, 0.491),
-    ], const Color(0xFF674639));
-    plane([
-      point(0.816, 0.294),
-      point(0.831, 0.303),
-      point(0.835, 0.476),
-      point(0.821, 0.483),
-    ], const Color(0xFF765144));
-    plane([
-      point(0.751, 0.488),
-      point(0.820, 0.462),
-      point(0.835, 0.476),
-      point(0.766, 0.510),
-    ], const Color(0xFFA17559));
-    plane([
-      point(0.729, 0.357),
-      point(0.789, 0.285),
-      point(0.815, 0.282),
-      point(0.839, 0.300),
-      point(0.777, 0.351),
-    ], const Color(0xFF473A32));
-    plane([
-      point(0.729, 0.357),
-      point(0.789, 0.285),
-      point(0.792, 0.293),
-      point(0.738, 0.359),
-    ], const Color(0xFF8C7666));
+      hoodLeft,
+      hoodRight,
+      hoodRight.translate(0, 2.8),
+      hoodLeft.translate(0, 2.8),
+    ], const Color(0xFF47362C));
 
     // The smaller awning covers a noticeboard and is braced back to the facade.
     final notice = [
