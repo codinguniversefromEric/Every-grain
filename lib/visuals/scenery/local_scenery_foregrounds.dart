@@ -1294,27 +1294,36 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
     canvas.restore();
     paint.style = PaintingStyle.fill;
 
-    // Upper paddies and the curved wall are painted over the lower paddy.
-    const foregroundEdges = [
-      (Offset(0.405, 0.480), Offset(0.602, 0.495), Offset(0.842, 0.495), 0.038, 0.030),
-      (Offset(0.482, 0.587), Offset(0.658, 0.549), Offset(0.862, 0.552), 0.057, 0.041),
-      (Offset(0.664, 0.628), Offset(0.764, 0.704), Offset(1.020, 0.791), 0.115, 0.035),
-    ];
-    for (int tier = 0; tier < foregroundEdges.length; tier++) {
-      final depth = tier / (foregroundEdges.length - 1);
-      final (left, middle, right, spread, rise) = foregroundEdges[tier];
-      final curved = tier == foregroundEdges.length - 1;
-      Offset crown(double t) => trace(left, middle, right, t);
-      // The ends of the middle retaining walls are buried in the hillside.
-      double exposed(double t) =>
-          1 - Curves.easeIn.transform(((t - 0.74) / 0.26).clamp(0.0, 1.0));
-      Offset toe(double t) => curved
-          ? curvedToe(t)
-          : crown(t).translate(0, h * rise * exposed(t));
-      Offset edge(double t, double shift) {
-        final extent = curved ? 0.15 + 0.85 * Curves.easeOut.transform(t) : exposed(t);
-        return crown(t).translate(0, h * (shift - spread) * extent);
-      }
+    // The two middle steps share the same run between the path and the hillside.
+    double exposed(double t) =>
+        1 - Curves.easeIn.transform(((t - 0.78) / 0.22).clamp(0.0, 1.0));
+    Offset middleContour(int level, double t, double drop) {
+      final base = switch (level) {
+        0 => 0.482 + 0.012 * t + 0.005 * sin(t * pi),
+        _ => 0.575 - 0.034 * sin(t * pi * 0.70) + 0.005 * t,
+      };
+      final y = base + drop * exposed(t);
+      final left = pathEdge(y) - 0.008;
+      return Offset(w * (left + (0.934 - left) * t), h * y);
+    }
+
+    const curvedStart = Offset(0.664, 0.628);
+    for (int tier = 0; tier < 3; tier++) {
+      final depth = tier / 2;
+      final curved = tier == 2;
+      final rise = switch (tier) { 0 => 0.031, 1 => 0.041, _ => 0.035 };
+      const spread = 1.0;
+      Offset crown(double t) => curved
+          ? trace(curvedStart, const Offset(0.764, 0.704), const Offset(1.020, 0.791), t)
+          : middleContour(tier, t, 0);
+      Offset toe(double t) => curved ? curvedToe(t) : middleContour(tier, t, rise);
+      Offset waterBack(double t) => switch (tier) {
+        0 => middleContour(0, t, -0.038),
+        1 => middleContour(0, t, 0.031),
+        _ => crown(t).translate(0, -h * 0.115 * (0.15 + 0.85 * Curves.easeOut.transform(t))),
+      };
+      Offset edge(double t, double shift) =>
+          Offset.lerp(waterBack(t), crown(t), shift)!;
 
       Path strip(double start, double end) => Path()
         ..addPolygon([
@@ -1344,7 +1353,7 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       if (curved) {
         // The rear leg of the curved wall returns uphill and joins the next tier.
         Offset returnCrown(double t) => trace(
-          left, const Offset(0.730, 0.563), const Offset(0.875, 0.544), t,
+          curvedStart, const Offset(0.730, 0.563), const Offset(0.875, 0.544), t,
         );
         Offset returnToe(double t) => trace(
           const Offset(0.652, 0.652),
@@ -1420,7 +1429,7 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
         }
       }
       canvas.restore();
-      canvas.drawPath(strip(spread - 0.006, spread), paint..color = p.land);
+      canvas.drawPath(strip(0.91, spread), paint..color = p.land);
       if (curved) {
         final tuft = Path();
         for (int i = 0; i < 68; i++) {
@@ -1457,10 +1466,24 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
             ..relativeLineTo(-height * 0.15, height * 0.36);
         }
       }
+      canvas.save();
+      canvas.clipPath(water);
       canvas.drawPath(reflections, paint..style = PaintingStyle.stroke..strokeWidth = max(0.35, scale * (0.39 + depth * 0.31))..color = p.tree.withValues(alpha: 0.13 + depth * 0.19));
       canvas.drawPath(shoots, paint..strokeWidth = max(0.43, scale * (0.52 + depth * 0.48))..color = Color.lerp(Color.lerp(p.water, p.haze, 0.25), p.tree, 0.54 + depth * 0.32)!);
+      canvas.restore();
       paint.style = PaintingStyle.fill;
     }
+
+    // Continuous ground at the right closes both middle plots against the hillside.
+    final farBank = Path()
+      ..moveTo(w * 0.940, h * 0.491)
+      ..quadraticBezierTo(w * 0.936, h * 0.489, w * 0.932, h * 0.495)
+      ..quadraticBezierTo(w * 0.932, h * 0.525, w * 0.925, h * 0.552)
+      ..quadraticBezierTo(w * 0.977, h * 0.567, w * 1.03, h * 0.609)
+      ..lineTo(w * 1.05, h * 0.522)
+      ..quadraticBezierTo(w * 0.977, h * 0.500, w * 0.940, h * 0.491)
+      ..close();
+    canvas.drawPath(farBank, paint..color = Color.lerp(wetTurf, p.land, 0.34)!);
 
     Offset laneEdge(double t, {required bool left}) => left
         ? trace(laneStart, laneLeftMiddle, laneLeftEnd, t)
