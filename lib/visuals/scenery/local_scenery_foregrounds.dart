@@ -1097,7 +1097,23 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
   ) {
     final w = size.width, h = size.height;
     final paint = Paint();
-    double pathEdge(double y) => 0.34 + 0.16 * (y - 0.48) + 0.047 * sin((y - 0.49) * 9);
+    // Normalized points measured against the 4:3 composition reference.
+    Offset trace(Offset start, Offset middle, Offset end, double t) {
+      final control = middle * 2 - (start + end) / 2;
+      final v = 1 - t;
+      final point = start * (v * v) + control * (2 * t * v) + end * (t * t);
+      return Offset(w * point.dx, h * point.dy);
+    }
+
+    const laneStart = Offset(0.376, 0.438);
+    const laneLeftMiddle = Offset(0.382, 0.719);
+    const laneRightMiddle = Offset(0.565, 0.719);
+    const laneLeftEnd = Offset(0.282, 1.015);
+    const laneRightEnd = Offset(0.633, 1.015);
+    double pathEdge(double y) => trace(
+      laneStart, laneRightMiddle, laneRightEnd,
+      ((y - laneStart.dy) / (laneRightEnd.dy - laneStart.dy)).clamp(0.0, 1.0),
+    ).dx / w;
     final grade = Path()
       ..moveTo(0, h * 0.46)
       ..quadraticBezierTo(w * 0.40, h * 0.41, w, h * 0.55)
@@ -1141,9 +1157,9 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
     paint.style = PaintingStyle.fill;
 
     final upperSlope = Path()
-      ..moveTo(0, h * 0.333)
-      ..quadraticBezierTo(w * 0.14, h * 0.278, w * 0.29, h * 0.325)
-      ..cubicTo(w * 0.42, h * 0.357, w * 0.51, h * 0.422, w * 0.68, h * 0.523)
+      ..moveTo(0, h * 0.31)
+      ..quadraticBezierTo(w * 0.14, h * 0.278, w * 0.30, h * 0.315)
+      ..cubicTo(w * 0.42, h * 0.357, w * 0.64, h * 0.427, w * 0.79, h * 0.527)
       ..quadraticBezierTo(w * 0.30, h * 0.544, 0, h * 0.506)
       ..close();
     canvas.drawPath(
@@ -1156,16 +1172,17 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
     paint.shader = null;
 
     // Upper plots continue around the hillside behind the lane's vanishing point.
-    for (int tier = 0; tier < 5; tier++) {
-      final depth = tier / 4;
-      final back = 0.345 + 0.033 * tier;
-      final start = 0.055 + depth * 0.04;
-      final end = 0.37 + depth * 0.30;
-      Offset upperEdge(double t) => Offset(
-        w * (start + (end - start) * t),
-        h * (back + 0.061 * t - 0.032 * sin(t * pi)),
-      );
-
+    const upperEdges = [
+      (Offset(0.23, 0.307), Offset(0.34, 0.336), Offset(0.47, 0.375)),
+      (Offset(0.25, 0.333), Offset(0.38, 0.367), Offset(0.53, 0.401)),
+      (Offset(0.31, 0.378), Offset(0.45, 0.397), Offset(0.61, 0.436)),
+      (Offset(0.35, 0.437), Offset(0.50, 0.450), Offset(0.71, 0.479)),
+      (Offset(0.42, 0.473), Offset(0.58, 0.495), Offset(0.77, 0.496)),
+    ];
+    for (int tier = 0; tier < upperEdges.length; tier++) {
+      final depth = tier / (upperEdges.length - 1);
+      final (left, middle, right) = upperEdges[tier];
+      Offset upperEdge(double t) => trace(left, middle, right, t);
       final lip = [
         for (int i = 0; i <= 30; i++) upperEdge(i / 30),
       ];
@@ -1199,18 +1216,19 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       }
     }
 
-    const levels = [0.535, 0.574, 0.634, 0.717, 0.838, 1.01, 1.23];
-    for (int tier = 0; tier < levels.length - 1; tier++) {
-      final depth = tier / 5;
-      final back = levels[tier];
-      final spacing = levels[tier + 1] - back;
-      final rise = spacing * (0.41 + 0.08 * depth);
-      final spread = spacing - rise;
+    // Each line traces the lip; the wall foot is directly below that lip.
+    const foregroundEdges = [
+      (Offset(0.405, 0.480), Offset(0.602, 0.495), Offset(0.842, 0.495), 0.038, 0.030),
+      (Offset(0.482, 0.587), Offset(0.658, 0.549), Offset(0.862, 0.552), 0.057, 0.041),
+      (Offset(0.664, 0.628), Offset(0.764, 0.704), Offset(1.020, 0.791), 0.115, 0.035),
+      (Offset(0.568, 0.995), Offset(0.787, 1.041), Offset(1.049, 1.067), 0.226, 0.049),
+    ];
+    for (int tier = 0; tier < foregroundEdges.length; tier++) {
+      final depth = tier / (foregroundEdges.length - 1);
+      final (left, middle, right, spread, rise) = foregroundEdges[tier];
       Offset edge(double t, double shift) {
-        final left = pathEdge(back + shift);
-        final x = left + (1.03 - left) * t;
-        final y = back + shift + (0.063 + 0.044 * depth) * t - 0.037 * sin(t * pi);
-        return Offset(w * x, h * y);
+        final extent = tier == 2 ? 0.15 + 0.85 * Curves.easeOut.transform(t) : 1.0;
+        return trace(left, middle, right, t).translate(0, h * (shift - spread) * extent);
       }
 
       Path strip(double start, double end) => Path()
@@ -1294,15 +1312,12 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       paint.style = PaintingStyle.fill;
     }
 
-    const laneStart = 0.455;
-    const laneDepth = 0.56;
-    Offset laneEdge(double t, {required bool left}) {
-      final y = laneStart + laneDepth * t;
-      final bend = 0.085 * pow(max(0.0, 1 - t / 0.32), 2);
-      final right = pathEdge(y) - 0.014 - bend;
-      final width = 0.046 * t + 0.172 * t * t;
-      return Offset(w * (left ? right - width : right), h * y);
-    }
+    Offset laneEdge(double t, {required bool left}) => trace(
+      laneStart,
+      left ? laneLeftMiddle : laneRightMiddle,
+      left ? laneLeftEnd : laneRightEnd,
+      t,
+    );
 
     final lane = Path()
       ..addPolygon([
@@ -1314,8 +1329,8 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
       lane,
       paint
         ..shader = ui.Gradient.linear(
-          Offset(0, h * laneStart),
-          Offset(0, h * (laneStart + laneDepth)),
+          Offset(0, h * laneStart.dy),
+          Offset(0, h * laneLeftEnd.dy),
           [
             concrete.withValues(alpha: 0),
             concrete.withValues(alpha: 0.46),
@@ -1347,19 +1362,19 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
     canvas.restore();
 
     final wall = Path()
-      ..moveTo(0, h * 0.52)
-      ..quadraticBezierTo(w * 0.21, h * 0.56, w * 0.26, h * 0.66)
-      ..quadraticBezierTo(w * 0.33, h * 0.79, w * 0.19, h)
+      ..moveTo(0, h * 0.324)
+      ..cubicTo(w * 0.13, h * 0.33, w * 0.30, h * 0.387, w * 0.367, h * 0.422)
+      ..cubicTo(w * 0.41, h * 0.56, w * 0.375, h * 0.77, w * 0.25, h)
       ..lineTo(0, h)
       ..close();
     canvas.drawPath(wall, Paint()..color = _tone(const Color(0xFF535950)));
     canvas.save();
     canvas.clipPath(wall);
-    for (int row = 0; row < (h * 0.5 / (scale * 13)).ceil(); row++) {
+    for (int row = 0; row < (h * 0.72 / (scale * 13)).ceil(); row++) {
       final step = (20 + row * 0.65) * scale;
       for (double x = -step; x < w * 0.42; x += step) {
         final cx = x + step * (row.isEven ? 0.28 : 0.72) + (rng.nextDouble() - 0.5) * step * 0.29;
-        final y = h * (0.52 + 0.32 * cx / w) + row * scale * 13 + (rng.nextDouble() - 0.5) * scale * 4;
+        final y = h * (0.32 + 0.24 * cx / w) + row * scale * 13 + (rng.nextDouble() - 0.5) * scale * 4;
         final stone = _stone(
           Offset(cx, y),
           step * (0.43 + rng.nextDouble() * 0.20),
@@ -1389,8 +1404,8 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
     }
     canvas.restore();
     final lip = Path()
-      ..moveTo(0, h * 0.52)
-      ..quadraticBezierTo(w * 0.21, h * 0.56, w * 0.26, h * 0.66);
+      ..moveTo(0, h * 0.324)
+      ..cubicTo(w * 0.13, h * 0.33, w * 0.30, h * 0.387, w * 0.367, h * 0.422);
     canvas.drawPath(
       lip,
       Paint()
