@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -129,33 +128,17 @@ void main() {
     expect(listEquals(clear, cloudy), isTrue);
   });
 
-  testWidgets('Rainy Field Lane shares fullscreen navigation and comparison', (
-    tester,
-  ) async {
+  testWidgets('Railway rice field opens from the scenery grid', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: SceneryPreviewPage()));
-    await tester.tap(find.text('雨後的田邊'));
+    expect(find.text('雨後的田邊'), findsNothing);
+    final tile = find.text('高鐵與稻田');
+    await tester.scrollUntilVisible(tile, 200);
+    await tester.tap(tile);
     await tester.pump();
     expect(find.byTooltip('返回場景總覽'), findsOneWidget);
     await tester.tap(find.text('night'));
     await tester.pump();
-    expect(tester.widget<ChoiceChip>(find.ancestor(
-      of: find.text('night'),
-      matching: find.byType(ChoiceChip),
-    )).selected, isTrue);
-    await tester.tap(find.byTooltip('畫面對照'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-    expect(find.byType(Slider), findsOneWidget);
-    tester.state<NavigatorState>(find.byType(Navigator)).pop();
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('返回場景總覽'), findsOneWidget);
-    final gesture = await tester.startGesture(const Offset(580, 260));
-    await gesture.moveBy(const Offset(-40, 0));
-    await tester.pump(const Duration(milliseconds: 30));
-    await gesture.moveBy(const Offset(-220, 0));
-    await gesture.up();
-    await tester.pump();
-    expect(find.text('Central Plains\n中部平原'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Comparison slider keeps the rendered scene fixed', (

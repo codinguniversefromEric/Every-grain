@@ -390,9 +390,17 @@ class _RiceFieldScreenState extends State<RiceFieldScreen>
                 right: 0,
                 child: RepaintBoundary(
                   child: IgnorePointer(
-                    child: RicePlantLayer(
-                      growthStage: state.growthStage,
-                      variety: state.currentVariety,
+                    child: ColorFiltered(
+                      colorFilter: ColorFilter.mode(
+                        state.dayPeriod == DayPhase.night
+                            ? const Color(0xFF53626C)
+                            : Colors.white,
+                        BlendMode.modulate,
+                      ),
+                      child: RicePlantLayer(
+                        growthStage: state.growthStage,
+                        variety: state.currentVariety,
+                      ),
                     ),
                   ),
                 ),
@@ -402,6 +410,21 @@ class _RiceFieldScreenState extends State<RiceFieldScreen>
                 child: SceneryAtmosphere(
                   dayPhase: state.dayPeriod,
                   weather: state.weatherCondition,
+                ),
+              ),
+
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: MediaQuery.paddingOf(context).top,
+                child: IgnorePointer(
+                  child: AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: state.dayPeriod == DayPhase.night
+                        ? SystemUiOverlayStyle.light
+                        : SystemUiOverlayStyle.dark,
+                    child: const SizedBox.expand(),
+                  ),
                 ),
               ),
 

@@ -42,7 +42,6 @@ enum LandscapeVariant {
 
   static const riceFieldBackgrounds = [
     centralPlains,
-    northTerraces,
     eastRiftValley,
   ];
 
@@ -268,8 +267,7 @@ class _BiomeSceneryLayerState extends State<BiomeSceneryLayer>
 
   LandscapeVariant _riceFieldFor(SceneryBiome biome) => switch (biome) {
     SceneryBiome.plains || SceneryBiome.coast => LandscapeVariant.centralPlains,
-    SceneryBiome.terraces => LandscapeVariant.northTerraces,
-    SceneryBiome.valley => LandscapeVariant.eastRiftValley,
+    SceneryBiome.terraces || SceneryBiome.valley => LandscapeVariant.eastRiftValley,
   };
 
   @override
@@ -309,14 +307,36 @@ class _BiomeSceneryLayerState extends State<BiomeSceneryLayer>
         },
       ),
     );
-    if (!widget.interactive) return scene;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapUp: (details) {
-        _touch = details.localPosition;
-        _touchController.forward(from: 0);
+    final landscape = widget.interactive
+        ? GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (details) {
+              _touch = details.localPosition;
+              _touchController.forward(from: 0);
+            },
+            child: scene,
+          )
+        : scene;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final viewport = constraints.biggest;
+        const maxAspectRatio = 1.45;
+        if (viewport.width <= viewport.height * maxAspectRatio) {
+          return landscape;
+        }
+        return ClipRect(
+          child: FittedBox(
+            fit: BoxFit.cover,
+            alignment: const Alignment(0, 0.30),
+            child: SizedBox(
+              width: viewport.width,
+              height: viewport.width / maxAspectRatio,
+              child: landscape,
+            ),
+          ),
+        );
       },
-      child: scene,
     );
   }
 }
@@ -420,19 +440,6 @@ class _SceneryPainter extends CustomPainter {
   double _channelHalf(Size size, double t, int ch) =>
       _riverHalfWidth(size, t) *
       (ch == 0 ? 0.74 : 0.16 + 0.07 * sin(t * pi));
-
-  // 平原透視（棋盤田、水塘、光電板、蚵架、金針花、道路共用）
-  static const double _plainsTop = 0.64;
-
-  Offset _plainsVp(Size s, [double startY = _plainsTop]) =>
-      Offset(s.width * 0.5, s.height * startY - s.height * 0.06);
-
-  /// 把「地面基準座標 xb」（以畫面底邊為基準）投影到螢幕 y 高度上的 x
-  double _plainsX(Size s, double xb, double y, [double startY = _plainsTop]) {
-    final vp = _plainsVp(s, startY);
-    return vp.dx + (xb - vp.dx) * (y - vp.dy) / (s.height - vp.dy);
-  }
-
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -702,9 +709,7 @@ class _SceneryPainter extends CustomPainter {
       }
     }
 
-    if (isNight &&
-        (variant == LandscapeVariant.northTerraces ||
-            variant == LandscapeVariant.eastFoothills)) {
+    if (isNight && variant == LandscapeVariant.eastFoothills) {
       _drawSkyLanterns(canvas, size, p, anim);
     }
   }
@@ -713,146 +718,6 @@ class _SceneryPainter extends CustomPainter {
   // 地形：山、丘陵、霧、海
   // ===========================================================================
 
-  List<double> _generateFractal(int iterations, double roughness, Random rng) {
-    List<double> points = [0.0, 0.0];
-    for (int i = 0; i < iterations; i++) {
-      List<double> newPoints = [];
-      for (int j = 0; j < points.length - 1; j++) {
-        newPoints.add(points[j]);
-        double mid = (points[j] + points[j + 1]) / 2.0;
-        mid += (rng.nextDouble() - 0.5) * roughness;
-        newPoints.add(mid);
-      }
-      newPoints.add(points.last);
-      points = newPoints;
-      roughness *= 0.5;
-    }
-    return points;
-  }
-
-  /// 山脈：漸層山體（山腳霧化）、背光面、溪谷紋、稜線受光、樹冠起伏
-  void _drawMountain(
-      Canvas canvas,
-      Size size,
-      _SceneryPalette p,
-      Color color,
-      double alpha,
-      double yStart,
-      double yEnd,
-      double heightRange,
-      int iterations,
-      double roughness,
-      Random rng,
-      {bool forested = false, double xEndFrac = 1.0, double? bottomY}) {
-    final pts = _generateFractal(iterations, roughness, rng);
-    final xEnd = size.width * xEndFrac;
-    final bottom = bottomY ?? size.height;
-    final ridge = <Offset>[
-      for (int i = 0; i < pts.length; i++)
-        Offset(
-            i / (pts.length - 1) * xEnd,
-            yStart +
-                (yEnd - yStart) * (i / (pts.length - 1)) +
-                pts[i] * heightRange),
-    ];
-
-    var body = Path()..moveTo(0, bottom);
-    for (final o in ridge) {
-      body.lineTo(o.dx, o.dy);
-    }
-    body
-      ..lineTo(xEnd, bottom)
-      ..close();
-
-    if (forested) {
-      final bumps = Path();
-      for (final o in ridge) {
-        bumps.addOval(Rect.fromCircle(
-            center: o.translate(0, 1.4), radius: 1.5 + rng.nextDouble() * 2.2));
-      }
-      body = ui.Path.combine(ui.PathOperation.union, body, bumps);
-    }
-
-    final top = ridge.map((o) => o.dy).reduce(min);
-    final foot = min(size.height, max(yStart, yEnd) + heightRange + 60);
-    canvas.drawPath(
-        body,
-        Paint()
-          ..shader = ui.Gradient.linear(Offset(0, top), Offset(0, foot), [
-            color.withValues(alpha: alpha),
-            Color.lerp(color, p.haze, 0.3)!.withValues(alpha: alpha),
-          ]));
-
-    // 背光面與溪谷（遠山太淡時不畫，否則像刮痕）
-    final shadeColor = Color.lerp(color, Colors.black, 0.4)!;
-    final gully = Paint()
-      ..color = shadeColor.withValues(alpha: alpha * 0.28)
-      ..strokeWidth = 0.8
-      ..style = PaintingStyle.stroke;
-    for (int i = 3; alpha >= 0.45 && i < ridge.length - 3; i++) {
-      final y = ridge[i].dy;
-      var isPeak = true;
-      for (int k = -3; k <= 3; k++) {
-        if (k != 0 && ridge[i + k].dy < y) {
-          isPeak = false;
-          break;
-        }
-      }
-      if (!isPeak) continue;
-
-      var j = i;
-      while (j < ridge.length - 1 && ridge[j + 1].dy >= ridge[j].dy) {
-        j++;
-      }
-      if (j - i < 2) continue;
-
-      final depth = (ridge[j].dy - y) * 1.6 + 26;
-      final facet = Path()..moveTo(ridge[i].dx, ridge[i].dy);
-      for (int k = i + 1; k <= j; k++) {
-        facet.lineTo(ridge[k].dx, ridge[k].dy);
-      }
-      facet
-        ..lineTo(ridge[j].dx, ridge[j].dy + depth * 0.5)
-        ..lineTo(ridge[i].dx + (ridge[j].dx - ridge[i].dx) * 0.2,
-            ridge[i].dy + depth)
-        ..close();
-      canvas.drawPath(
-          facet,
-          Paint()
-            ..shader = ui.Gradient.linear(
-                ridge[i], Offset(ridge[i].dx, ridge[i].dy + depth), [
-              shadeColor.withValues(alpha: alpha * 0.42),
-              shadeColor.withValues(alpha: 0),
-            ]));
-
-      for (int g = 0; g < 2; g++) {
-        var gx = ridge[i].dx + (rng.nextDouble() - 0.3) * 8;
-        var gy = y + 2;
-        final gp = Path()..moveTo(gx, gy);
-        for (int sgm = 0; sgm < 5; sgm++) {
-          gx += (rng.nextDouble() - 0.3) * 6;
-          gy += 4 + rng.nextDouble() * 5;
-          gp.lineTo(gx, gy);
-        }
-        canvas.drawPath(gp, gully);
-      }
-    }
-
-    // 稜線受光
-    final rim = Path()..moveTo(ridge.first.dx, ridge.first.dy);
-    for (final o in ridge.skip(1)) {
-      rim.lineTo(o.dx, o.dy);
-    }
-    canvas.drawPath(
-        rim,
-        Paint()
-          ..color = Color.lerp(color, p.light, 0.55)!
-              .withValues(alpha: isNight ? 0.06 : 0.25 * alpha)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.0);
-  }
-
-  /// 丘陵：柔和稜線、漸層、樹冠與坡面樹叢
   void _drawRollingHills(Canvas canvas, Size size, _SceneryPalette p,
       Color color, double alpha, double baseHeight, double amplitude, Random rng,
       {bool forested = false}) {
@@ -1235,124 +1100,23 @@ class _SceneryPainter extends CustomPainter {
   }
 
   /// 茶園：沿等高線的圓頂樹籬、嫩芽受光、行間土徑
-  void _drawPlainsFields(
-      Canvas canvas, Size size, _SceneryPalette p,
-      {double startY = _plainsTop}) {
-    final w = size.width, h = size.height;
-    final top = h * startY;
-    final landRect = Rect.fromLTWH(0, top, w, h - top);
-    canvas.drawRect(
-        landRect,
-        Paint()
-          ..shader =
-              ui.Gradient.linear(landRect.topCenter, landRect.bottomCenter, [
-            Color.lerp(p.land, p.haze, 0.25)!,
-            p.darkLand,
-          ]));
-
-    Offset point(double groundX, double depthY) {
-      final x = _plainsX(size, groundX, depthY, startY);
-      final across = x / w;
-      final depth = (depthY - top) / (h - top);
-      final bow = 4 * across * (1 - across) * h * 0.025 * depth;
-      return Offset(x, depthY + bow);
-    }
-
-    // 每排田埂略帶弧度，近處田區較寬，分界交錯。
-    const rows = 6;
-    final rowY = [
-      for (int k = 0; k <= rows; k++)
-        top + (h - top) * pow(k / rows, 1.65).toDouble(),
-    ];
-    const cuts = [-0.90, -0.53, -0.16, 0.11, 0.41, 0.80, 1.14, 1.58, 1.90];
-    final plots = Random(seed + 19 + 31 * variant._seedIndex);
-    final colors = [
-      Color.lerp(p.land, p.accent, 0.35)!,
-      Color.lerp(p.land, _tone(const Color(0xFFB4A169)), 0.42)!,
-      Color.lerp(p.water, p.haze, 0.24)!,
-      Color.lerp(p.land, p.darkLand, 0.32)!,
-    ];
-    final bund = Paint()
-      ..color = p.darkLand.withValues(alpha: isNight ? 0.38 : 0.62)
-      ..style = PaintingStyle.stroke
-      ..strokeJoin = StrokeJoin.round;
-    final shoots = Path();
-    final soil = Paint();
-
-    void rowEdge(Path path, double from, double to, double y, Offset end) {
-      final mid = point((from + to) / 2, y);
-      final controlY = 2 * mid.dy - (point(from, y).dy + end.dy) / 2;
-      path.quadraticBezierTo(mid.dx, controlY, end.dx, end.dy);
-    }
-
-    for (int row = 0; row < rows; row++) {
-      final front = rowY[row + 1];
-      final back = rowY[row];
-      final shift = (row.isEven ? -0.045 : 0.045) * w;
-      bund.strokeWidth = 0.55 + 1.6 * row / (rows - 1);
-      for (int j = 0; j < cuts.length - 1; j++) {
-        final left = w * cuts[j] + shift;
-        final right = w * cuts[j + 1] + shift;
-        final a = point(left, back);
-        final b = point(right, back);
-        final c = point(right, front);
-        final d = point(left, front);
-        if (max(b.dx, c.dx) < 0 || min(a.dx, d.dx) > w) continue;
-
-        final tile = Path()..moveTo(a.dx, a.dy);
-        rowEdge(tile, left, right, back, b);
-        tile.lineTo(c.dx, c.dy);
-        rowEdge(tile, right, left, front, d);
-        tile.close();
-
-        final type = plots.nextInt(colors.length);
-        canvas.drawPath(tile, soil..color = colors[type]);
-        canvas.drawPath(tile, bund);
-
-        if (row >= 2 && (type == 0 || type == 2)) {
-          final blade = 0.55 + (front - top) / (h - top) * 1.9;
-          final across = ((c.dx - d.dx) / (4 + blade)).clamp(3, 32).toInt();
-          for (int r = 1; r <= 3; r++) {
-            final y = back + (front - back) * r / 4;
-            for (int i = 0; i < across; i++) {
-              final x = left + (right - left) * (i + (r.isEven ? 0.7 : 0.35)) / across;
-              final stem = point(x, y);
-              shoots
-                ..moveTo(stem.dx - blade * 0.5, stem.dy - blade * 0.7)
-                ..lineTo(stem.dx, stem.dy)
-                ..lineTo(stem.dx + blade * 0.4, stem.dy - blade);
-            }
-          }
-        }
-      }
-    }
-    canvas.drawPath(
-      shoots,
-      Paint()
-        ..color = p.tree.withValues(alpha: isNight ? 0.34 : 0.58)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.75
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
   void _drawShimenValley(Canvas canvas, Size size, _SceneryPalette p) {
     final w = size.width, h = size.height;
     final rng = Random(2963);
     final paint = Paint();
     final layers = [
       (
-        [0.280, 0.275, 0.267, 0.251, 0.276, 0.263, 0.248, 0.238, 0.250],
+        [0.251, 0.240, 0.234, 0.241, 0.257, 0.234, 0.211, 0.213, 0.202],
         _tone(const Color(0xFF607978)),
         0.14,
       ),
       (
-        [0.238, 0.250, 0.277, 0.331, 0.387, 0.384, 0.329, 0.305, 0.277],
+        [0.211, 0.219, 0.242, 0.270, 0.306, 0.351, 0.391, 0.308, 0.273],
         _tone(const Color(0xFF4C6557)),
         0.22,
       ),
       (
-        [0.339, 0.333, 0.347, 0.359, 0.403, 0.419, 0.397, 0.447, 0.493],
+        [0.307, 0.308, 0.322, 0.357, 0.365, 0.387, 0.421, 0.455, 0.443],
         _tone(const Color(0xFF3B5B42)),
         0.29,
       ),
@@ -1407,11 +1171,13 @@ class _SceneryPainter extends CustomPainter {
       }
       canvas.restore();
       if (grain < 0.29) {
-        final fogY = h * (grain < 0.2 ? 0.306 : 0.376);
-        final fog = Rect.fromLTRB(w * 0.36, fogY - h * 0.037, w * 1.06, fogY + h * 0.039);
+        final backLayer = grain < 0.2;
+        final center = Offset(w * (backLayer ? 0.61 : 0.77),
+            h * (backLayer ? 0.315 : 0.386));
         canvas.save();
-        canvas.translate(fog.center.dx, fog.center.dy);
-        canvas.scale(fog.width / 2, fog.height / 2);
+        canvas.translate(center.dx, center.dy);
+        canvas.rotate(backLayer ? 0.11 : -0.17);
+        canvas.scale(w * (backLayer ? 0.30 : 0.23), h * 0.053);
         canvas.drawCircle(
           Offset.zero,
           1,
@@ -1419,7 +1185,7 @@ class _SceneryPainter extends CustomPainter {
             ..color = const Color(0xFFFFFFFF)
             ..shader = ui.Gradient.radial(
               Offset.zero, 1,
-              [p.haze.withValues(alpha: isNight ? 0.16 : 0.47), p.haze.withValues(alpha: 0)],
+              [p.haze.withValues(alpha: isNight ? 0.12 : 0.31), p.haze.withValues(alpha: 0)],
             ),
         );
         canvas.restore();

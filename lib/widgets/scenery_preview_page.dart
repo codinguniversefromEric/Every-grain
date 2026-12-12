@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/field_state.dart';
 import '../visuals/scenery/biome_scenery_layer.dart';
-import '../visuals/scenery/rainy_field_lane.dart';
+import '../visuals/scenery/railway_rice_field.dart';
 import '../visuals/scenery/scenery_atmosphere.dart';
 
 /// A debug page that lets testers preview landscape variants
@@ -21,14 +21,11 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
   double _horizontalDragDistance = 0;
 
   static const _previewScenes = <LandscapeVariant?>[
-    null, // Rainy Field Lane has its own interactive painter.
     ...LandscapeVariant.riceFieldBackgrounds,
+    null, // Railway Rice Field uses a separate painter.
   ];
-  static const _rainyFieldLaneHint =
-      '點天空切換細雨，點稻田驚起白鷺鷥。\n'
-      '點屋子開關燈，輕觸或滑過水圳看漣漪。';
-
-  static const _rainyFieldLaneTitle = '雨後的田邊';
+  static const _railwayTitle = '高鐵與稻田';
+  static final _railwayIndex = _previewScenes.length - 1;
 
   static const _variantLabels = {
     LandscapeVariant.centralPlains: 'Central Plains\n中部平原',
@@ -154,7 +151,6 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
         ),
         itemCount: _previewScenes.length,
         itemBuilder: (context, index) {
-          final variant = _previewScenes[index];
           return GestureDetector(
             onTap: () => setState(() => _fullscreenIndex = index),
             child: ClipRRect(
@@ -162,7 +158,7 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _buildLandscape(variant),
+                  _buildPreviewScene(index),
                   Positioned(
                     bottom: 0,
                     left: 0,
@@ -180,7 +176,7 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
                         ),
                       ),
                       child: Text(
-                        _sceneLabel(variant),
+                        index == _railwayIndex ? _railwayTitle : _sceneLabel(_previewScenes[index]!),
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 11,
@@ -199,11 +195,17 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
     );
   }
 
-  String _sceneLabel(LandscapeVariant? variant) =>
-      variant == null ? _rainyFieldLaneTitle : _variantLabels[variant] ?? variant.name;
+  String _sceneLabel(LandscapeVariant variant) =>
+      _variantLabels[variant] ?? variant.name;
 
-  Widget _buildLandscape(LandscapeVariant? variant, {bool interactive = false}) {
-    if (variant == null) return RainyFieldLane(interactive: interactive, dayPhase: _dayPhase);
+  Widget _buildPreviewScene(int index, {bool interactive = false}) {
+    if (index == _railwayIndex) {
+      return RailwayRiceFieldScene(phase: _dayPhase, animated: interactive);
+    }
+    return _buildLandscape(_previewScenes[index]!, interactive: interactive);
+  }
+
+  Widget _buildLandscape(LandscapeVariant variant, {bool interactive = false}) {
     final sky = switch (_dayPhase) {
       DayPhase.morning => const [Color(0xFFA6B9C5), Color(0xFFDFE3D5)],
       DayPhase.afternoon => const [Color(0xFF9EADB9), Color(0xFFD8DFDD)],
@@ -268,7 +270,7 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
     );
   }
 
-  void _openComparison([LandscapeVariant? variant]) {
+  void _openComparison(LandscapeVariant variant) {
     const directory = 'assets/scenery_references';
     const sheets = [
       'plains_and_maokong.jpg',
@@ -282,20 +284,17 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
       Alignment.bottomRight,
     ];
     // The contact sheets still contain the retired Qigu, Maokong and Songboling tiles.
-    final variantIndex = variant?.index;
+    final variantIndex = variant.index;
     final index = switch (variantIndex) {
-      null => null,
       < 2 => variantIndex,
       2 => 4,
       _ => variantIndex + 3,
     };
-    final asset = index == null
-        ? '$directory/rainy_field_lane.jpg'
-        : '$directory/${sheets[index ~/ quadrants.length]}';
-    final alignment = index == null ? null : quadrants[index % quadrants.length];
+    final asset = '$directory/${sheets[index ~/ quadrants.length]}';
+    final alignment = quadrants[index % quadrants.length];
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => _SceneryComparisonPage(
-        title: variant == null ? _rainyFieldLaneTitle : _landscapeReferences[variant]!.$1,
+        title: _landscapeReferences[variant]!.$1,
         asset: asset,
         alignment: alignment,
         scene: _buildLandscape(variant),
@@ -328,7 +327,7 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
                 setState(() => _fullscreenIndex = index - 1);
               }
             },
-            child: _buildLandscape(variant, interactive: true),
+            child: _buildPreviewScene(index, interactive: true),
           ),
           // Top bar
           Positioned(
@@ -352,7 +351,7 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            _sceneLabel(variant),
+                            index == _railwayIndex ? _railwayTitle : _sceneLabel(variant!),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 16,
@@ -365,7 +364,7 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
                       ),
                     ),
                     if (variant != null) _buildWeatherMenu(),
-                    IconButton(
+                    if (variant != null) IconButton(
                       tooltip: '畫面對照',
                       icon: const Icon(Icons.compare_outlined, color: Colors.white),
                       onPressed: () => _openComparison(variant),
@@ -402,8 +401,8 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      variant == null ? _rainyFieldLaneHint : _interactionHints[variant]!,
+                    if (variant != null) Text(
+                      _interactionHints[variant]!,
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Colors.white70),
                     ),

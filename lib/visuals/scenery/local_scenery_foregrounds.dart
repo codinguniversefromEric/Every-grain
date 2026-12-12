@@ -1051,9 +1051,10 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
     final w = size.width, h = size.height;
     final paint = Paint();
     // Trace the annotated right edge in image coordinates, then derive the lane width.
-    const laneStart = Offset(0.402, 0.555);
-    const laneBend = Offset(0.452, 0.617);
-    const laneEnd = Offset(0.665, 1.015);
+    const laneStart = Offset(0.562, 0.455);
+    const laneBend = Offset(0.449, 0.527);
+    const laneReturn = Offset(0.534, 0.691);
+    const laneEnd = Offset(0.706, 1.015);
     double bendX(double start, double controlA, double controlB, double end, double t) {
       final v = 1 - t;
       return start * v * v * v +
@@ -1065,10 +1066,14 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
     double pathEdge(double y) {
       if (y <= laneBend.dy) {
         final t = ((y - laneStart.dy) / (laneBend.dy - laneStart.dy)).clamp(0.0, 1.0);
-        return bendX(laneStart.dx, 0.419, 0.435, laneBend.dx, t);
+        return bendX(laneStart.dx, 0.53, 0.443, laneBend.dx, t);
       }
-      final t = ((y - laneBend.dy) / (laneEnd.dy - laneBend.dy)).clamp(0.0, 1.0);
-      return bendX(laneBend.dx, 0.544, 0.629, laneEnd.dx, t);
+      if (y <= laneReturn.dy) {
+        final t = (y - laneBend.dy) / (laneReturn.dy - laneBend.dy);
+        return bendX(laneBend.dx, 0.442, 0.512, laneReturn.dx, t);
+      }
+      final t = ((y - laneReturn.dy) / (laneEnd.dy - laneReturn.dy)).clamp(0.0, 1.0);
+      return bendX(laneReturn.dx, 0.574, 0.566, laneEnd.dx, t);
     }
 
     final grade = Path()
@@ -1130,7 +1135,7 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
 
     Offset laneEdge(double t, {required bool left}) {
       final y = laneStart.dy + (laneEnd.dy - laneStart.dy) * t;
-      final width = left ? 0.382 * pow(t, 1.28) : 0.0;
+      final width = left ? 0.463 * pow(t, 1.47) : 0.0;
       return Offset(w * (pathEdge(y) - width), h * y);
     }
 
@@ -1263,12 +1268,22 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
             ),
         ];
         final field = ribbon(upperEdge, top);
-        canvas.drawPath(field, paint..color = Color.lerp(p.land, p.accent, 0.27 + tier * 0.065)!);
+        final bounds = field.getBounds();
+        canvas.drawPath(
+          field,
+          paint..shader = ui.Gradient.linear(
+            bounds.topCenter, bounds.bottomCenter,
+            [
+              Color.lerp(flooded, p.land, 0.47)!,
+              Color.lerp(p.land, p.tree, 0.17)!,
+            ],
+          ),
+        );
+        paint.shader = null;
         canvas.save();
         canvas.clipPath(field);
         final stems = Path();
         for (int i = 0; i < 180; i++) {
-          final bounds = field.getBounds();
           final root = Offset(
             bounds.left + rng.nextDouble() * bounds.width,
             bounds.top + rng.nextDouble() * bounds.height,
@@ -1288,6 +1303,42 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
         canvas.restore();
       }
 
+      if (isBend) {
+        // The raised rice bed and retaining face share the same crown contour.
+        final raisedPaddy = Path()..addPolygon([
+          ...top,
+          Offset(w, top.last.dy),
+          Offset(w, h * 0.568),
+          Offset(w * 0.91, h * 0.553),
+        ], true);
+        canvas.drawPath(
+          raisedPaddy,
+          Paint()..shader = ui.Gradient.linear(
+            Offset(w, h * 0.56), Offset(w * 0.68, h * 0.78),
+            [Color.lerp(p.land, flooded, 0.58)!, Color.lerp(p.land, flooded, 0.77)!],
+          ),
+        );
+        canvas.save();
+        canvas.clipPath(raisedPaddy);
+        final rice = Path();
+        for (var row = 0; row < 14; row++) {
+          final depth = row / 13;
+          for (double x = w * 0.64; x < w; x += w * (0.016 + depth * 0.018)) {
+            final root = Offset(x + rng.nextDouble() * scale * 3,
+                h * (0.55 + depth * 0.26) + (w - x) * 0.032);
+            final blade = scale * (2.1 + depth * 9.5);
+            rice..moveTo(root.dx - blade * 0.26, root.dy - blade * 0.64)
+              ..quadraticBezierTo(root.dx, root.dy - blade * 0.2, root.dx, root.dy)
+              ..relativeQuadraticBezierTo(0, -blade * 0.65, blade * 0.37, -blade);
+          }
+        }
+        canvas.drawPath(rice, Paint()
+          ..color = Color.lerp(p.tree, p.land, 0.24)!
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = max(0.45, scale * 1.1));
+        canvas.restore();
+      }
+
       canvas.drawPath(
         wall,
         paint..color = Color.lerp(p.darkLand, p.tree, isBend ? 0.31 : 0.18)!,
@@ -1304,12 +1355,14 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
             final t = (i + (row.isEven ? 0.23 : 0.73)) / across;
             final lip = Offset.lerp(a, b, t)!;
             final base = Offset.lerp(c, d, t)!;
-            final center = Offset.lerp(lip, base, (row + 0.52) / courses)!;
-            canvas.drawPath(
-              _stone(center, scale * (2.0 + rng.nextDouble() * 2.0),
-                  (base - lip).distance * 0.48 / courses, rng, angular: true),
-              paint..color = Color.lerp(p.darkLand, p.haze, 0.21 + rng.nextDouble() * 0.28)!,
-            );
+            final center = Offset.lerp(lip, base, (row + 0.38 + rng.nextDouble() * 0.28) / courses)!;
+            final stone = _stone(center, scale * (1.45 + rng.nextDouble() * 2.65),
+                (base - lip).distance * (0.31 + rng.nextDouble() * 0.27) / courses,
+                rng, angular: true);
+            final weathered = Color.lerp(p.darkLand, p.haze,
+                0.12 + rng.nextDouble() * 0.32)!;
+            canvas.drawPath(stone, paint..color = Color.lerp(
+                weathered, p.tree, 0.13 + (row / courses) * 0.32)!);
           }
         }
       }
@@ -1321,9 +1374,23 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
         paint
           ..style = PaintingStyle.stroke
           ..strokeJoin = StrokeJoin.round
-          ..strokeWidth = scale * (isBend ? 2.3 : 1.65)
-          ..color = Color.lerp(p.land, p.accent, 0.42)!,
+          ..strokeWidth = scale * (isBend ? 1.6 : 1.1)
+          ..color = Color.lerp(p.land, p.tree, 0.27)!,
       );
+      final tufts = Path();
+      final edge = lip.computeMetrics().first;
+      for (double d = scale; d < edge.length; d += scale * (2.1 + rng.nextDouble() * 3.8)) {
+        final root = edge.getTangentForOffset(d)!.position;
+        final blade = scale * (1.4 + 4.8 * rng.nextDouble());
+        tufts
+          ..moveTo(root.dx - blade * 0.45, root.dy - blade * 0.46)
+          ..quadraticBezierTo(root.dx - blade * 0.17, root.dy - blade * 0.21,
+              root.dx, root.dy)
+          ..relativeQuadraticBezierTo(blade * 0.10, -blade * 0.57, blade * 0.49, -blade);
+      }
+      canvas.drawPath(tufts, paint
+        ..strokeWidth = max(0.42, scale * 0.85)
+        ..color = Color.lerp(p.tree, p.accent, 0.33)!);
       paint.style = PaintingStyle.fill;
     }
 
@@ -1340,7 +1407,7 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
             concrete,
             Color.lerp(concrete, p.darkLand, 0.24)!,
           ],
-          [0, 0.08, 0.29, 1],
+          [0, 0.04, 0.16, 1],
         ),
     );
     paint.shader = null;
@@ -1435,8 +1502,8 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
     );
     paint.shader = null;
     final wall = Path.from(crown)
-      ..cubicTo(w * 0.378, h * 0.46, w * 0.39, h * 0.64, w * 0.392, h * 0.725)
-      ..cubicTo(w * 0.375, h * 0.81, w * 0.309, h * 0.947, w * 0.271, h)
+      ..cubicTo(w * 0.382, h * 0.45, w * 0.419, h * 0.59, w * 0.384, h * 0.705)
+      ..cubicTo(w * 0.361, h * 0.81, w * 0.302, h * 0.947, w * 0.241, h)
       ..lineTo(0, h)
       ..close();
     canvas.drawPath(wall, paint..color = _tone(const Color(0xFF535950)));
@@ -1501,6 +1568,24 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
         }
         canvas.drawPath(moss, paint
           ..color = Color.lerp(p.tree, p.accent, 0.33)!.withValues(alpha: 0.54));
+        final fractures = Path();
+        for (var crack = 0; crack < 3; crack++) {
+          final start = Offset(
+            bounds.left + bounds.width * stoneRandom.nextDouble(),
+            bounds.top + bounds.height * stoneRandom.nextDouble(),
+          );
+          fractures
+            ..moveTo(start.dx, start.dy)
+            ..relativeLineTo(bounds.width * 0.11, bounds.height * 0.05)
+            ..relativeLineTo(bounds.width * 0.19, -bounds.height * 0.03);
+        }
+        canvas.drawPath(
+          fractures,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = max(0.45, scale * 0.78)
+            ..color = Color.lerp(base, p.darkLand, 0.72)!.withValues(alpha: 0.77),
+        );
         final lichen = Path();
         for (int i = 0; i < 8; i++) {
           final fleck = Offset(
@@ -1523,6 +1608,50 @@ extension _LocalSceneryForegrounds on _SceneryPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 6 * scale,
     );
+
+    // Ferns at the stone foot and the paddy lip overlap the concrete edges.
+    final ferns = Random(seed + 643);
+    final fronds = Paint();
+    for (var clump = 0; clump < 26; clump++) {
+      final depth = 0.25 + 0.77 * ferns.nextDouble();
+      final bank = laneEdge(depth, left: clump.isEven);
+      final foot = bank.translate(
+        scale * (clump.isEven ? -3.0 : 5.0) * ferns.nextDouble(), 0);
+      final length = min(w, h) * (0.009 + 0.049 * depth * depth) *
+          (0.56 + ferns.nextDouble() * 0.52);
+      for (var leaf = -2; leaf <= 2; leaf++) {
+        final tip = foot.translate(length * leaf * 0.40, -length * (1 - leaf.abs() * 0.14));
+        final control = foot.translate(length * leaf * 0.12, -length * 0.63);
+        canvas.drawPath(
+          Path()
+            ..moveTo(foot.dx, foot.dy)
+            ..quadraticBezierTo(control.dx, control.dy, tip.dx, tip.dy),
+          fronds
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = max(0.38, length * 0.039)
+            ..color = Color.lerp(p.tree, p.accent, 0.49)!,
+        );
+        fronds.style = PaintingStyle.fill;
+        for (var leaflet = 1; leaflet <= 6; leaflet++) {
+          final t = leaflet / 7;
+          final middle = _quad(foot, control, tip, t);
+          final span = length * (0.22 - t * 0.15);
+          for (final side in [-1, 1]) {
+            final end = middle.translate(side * span, -span * 0.43);
+            canvas.drawPath(
+              Path()
+                ..moveTo(middle.dx, middle.dy)
+                ..quadraticBezierTo(middle.dx + side * span * 0.4,
+                    middle.dy - span * 0.6, end.dx, end.dy)
+                ..quadraticBezierTo(middle.dx + side * span * 0.6,
+                    middle.dy + span * 0.12, middle.dx, middle.dy)
+                ..close(),
+              fronds..color = Color.lerp(p.tree, p.accent, 0.30 + t * 0.35)!,
+            );
+          }
+        }
+      }
+    }
 
     // The near tree frames the slope and places the terraces behind it.
     final treeRandom = Random(seed + 1297);
