@@ -1,5 +1,7 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -78,6 +80,82 @@ void main() {
         reason: variant.name,
       );
     }
+  });
+
+  testWidgets('Rift Valley road puddles follow live weather changes', (
+    tester,
+  ) async {
+    final key = GlobalKey();
+
+    Future<Uint8List> render(WeatherCondition weather) async {
+      await tester.pumpWidget(
+        Center(
+          child: RepaintBoundary(
+            key: key,
+            child: SizedBox(
+              width: 300,
+              height: 450,
+              child: BiomeSceneryLayer(
+                biome: SceneryBiome.valley,
+                variantOverride: LandscapeVariant.eastRiftValley,
+                dayPhase: DayPhase.afternoon,
+                weather: weather,
+              ),
+            ),
+          ),
+        ),
+      );
+      return (await tester.runAsync(() async {
+        final render =
+            key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final image = await render.toImage();
+        try {
+          final bytes = (await image.toByteData(
+            format: ui.ImageByteFormat.png,
+          ))!;
+          return bytes.buffer.asUint8List();
+        } finally {
+          image.dispose();
+        }
+      }))!;
+    }
+
+    final clear = await render(WeatherCondition.clear);
+    final rainy = await render(WeatherCondition.rainy);
+    final stormy = await render(WeatherCondition.stormy);
+    final cloudy = await render(WeatherCondition.cloudy);
+    expect(listEquals(clear, rainy), isFalse);
+    expect(listEquals(rainy, stormy), isTrue);
+    expect(listEquals(clear, cloudy), isTrue);
+  });
+
+  testWidgets('Rainy Field Lane shares fullscreen navigation and comparison', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: SceneryPreviewPage()));
+    await tester.tap(find.text('雨後的田邊'));
+    await tester.pump();
+    expect(find.byTooltip('返回場景總覽'), findsOneWidget);
+    await tester.tap(find.text('night'));
+    await tester.pump();
+    expect(tester.widget<ChoiceChip>(find.ancestor(
+      of: find.text('night'),
+      matching: find.byType(ChoiceChip),
+    )).selected, isTrue);
+    await tester.tap(find.byTooltip('畫面對照'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.byType(Slider), findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('返回場景總覽'), findsOneWidget);
+    final gesture = await tester.startGesture(const Offset(580, 260));
+    await gesture.moveBy(const Offset(-40, 0));
+    await tester.pump(const Duration(milliseconds: 30));
+    await gesture.moveBy(const Offset(-220, 0));
+    await gesture.up();
+    await tester.pump();
+    expect(find.text('Central Plains\n中部平原'), findsOneWidget);
   });
 
   testWidgets('Comparison slider keeps the rendered scene fixed', (

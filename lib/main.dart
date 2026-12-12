@@ -378,6 +378,7 @@ class _RiceFieldScreenState extends State<RiceFieldScreen>
                     biome: state.currentBiome,
                     interactive: !isTakingScreenshot,
                     dayPhase: state.dayPeriod,
+                    weather: state.weatherCondition,
                   ),
                 ),
               ),

@@ -55,6 +55,7 @@ Widget build(BuildContext context) {
                 BiomeSceneryLayer(
                   biome: state.currentBiome,
                   dayPhase: state.dayPeriod,
+                  weather: state.weatherCondition,
                 ),
 
                 // Ground

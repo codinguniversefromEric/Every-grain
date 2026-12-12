@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/field_state.dart';
 import '../visuals/scenery/biome_scenery_layer.dart';
-import '../visuals/scenery/lukang_lane.dart';
 import '../visuals/scenery/rainy_field_lane.dart';
 import '../visuals/scenery/scenery_atmosphere.dart';
 
@@ -18,16 +17,23 @@ class SceneryPreviewPage extends StatefulWidget {
 class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
   DayPhase _dayPhase = DayPhase.afternoon;
   WeatherCondition _weather = WeatherCondition.clear;
-  LandscapeVariant? _fullscreenVariant;
+  int? _fullscreenIndex;
+  double _horizontalDragDistance = 0;
+
+  static const _previewScenes = <LandscapeVariant?>[
+    null, // Rainy Field Lane has its own interactive painter.
+    ...LandscapeVariant.riceFieldBackgrounds,
+  ];
+  static const _rainyFieldLaneHint =
+      '點天空切換細雨，點稻田驚起白鷺鷥。\n'
+      '點屋子開關燈，輕觸或滑過水圳看漣漪。';
 
   static const _rainyFieldLaneTitle = '雨後的田邊';
 
   static const _variantLabels = {
     LandscapeVariant.centralPlains: 'Central Plains\n中部平原',
     LandscapeVariant.southPlains: 'South Plains\n南部平原',
-    LandscapeVariant.northHills: 'North Hills\n北部丘陵',
     LandscapeVariant.northTerraces: 'North Terraces\n北部梯田',
-    LandscapeVariant.centralHills: 'Central Hills\n中部丘陵',
     LandscapeVariant.centralValley: 'Central Valley\n中部山谷',
     LandscapeVariant.eastRiftValley: 'East Rift Valley\n花東縱谷',
     LandscapeVariant.eastFoothills: 'East Foothills\n東部丘陵',
@@ -39,9 +45,7 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
   static const _interactionHints = {
     LandscapeVariant.centralPlains: '點水圳，看水流往下游。',
     LandscapeVariant.southPlains: '點鳳梨田，看葉尖彈動。',
-    LandscapeVariant.northHills: '點茶園棧道，留下濕腳印。',
     LandscapeVariant.northTerraces: '點梯田，看水從石階溢下。',
-    LandscapeVariant.centralHills: '點茶園農路，看茶葉打轉。',
     LandscapeVariant.centralValley: '點河床，讓卵石在水面跳躍。',
     LandscapeVariant.eastRiftValley: '點稻田，看蜻蜓繞圈。',
     LandscapeVariant.eastFoothills: '點金針花，看花瓣散開。',
@@ -59,17 +63,9 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
       '高雄大樹・鳳梨田',
       'https://www.kcg.gov.tw/News_Video_Content.aspx?n=068B982FDBB4C923&s=9E7AC85F1954DDA8',
     ),
-    LandscapeVariant.northHills: (
-      '台北貓空・茶園步道',
-      'https://www.travel.taipei/en/media/audio-guide/details/501',
-    ),
     LandscapeVariant.northTerraces: (
       '新北石門嵩山・石砌梯田',
       'https://www.ca.ntpc.gov.tw/home.jsp?id=103&parentpath=0%2C3%2C101',
-    ),
-    LandscapeVariant.centralHills: (
-      '南投名間松柏嶺・茶園農路',
-      'https://www.trimt-nsa.gov.tw/zh-tw/tour/56/',
     ),
     LandscapeVariant.centralValley: (
       '台中大甲溪・卵礫石河床',
@@ -102,9 +98,7 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
       case LandscapeVariant.centralPlains:
       case LandscapeVariant.southPlains:
         return SceneryBiome.plains;
-      case LandscapeVariant.northHills:
       case LandscapeVariant.northTerraces:
-      case LandscapeVariant.centralHills:
         return SceneryBiome.terraces;
       case LandscapeVariant.centralValley:
       case LandscapeVariant.eastRiftValley:
@@ -119,8 +113,8 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_fullscreenVariant != null) {
-      return _buildFullscreen(_fullscreenVariant!);
+    if (_fullscreenIndex case final index?) {
+      return _buildFullscreen(index);
     }
     return _buildGrid();
   }
@@ -158,15 +152,11 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
           crossAxisSpacing: 6,
           mainAxisSpacing: 6,
         ),
-        itemCount: LandscapeVariant.values.length + 2,
+        itemCount: _previewScenes.length,
         itemBuilder: (context, index) {
-          if (index == 0) return _buildRainyFieldLanePreview(context);
-          if (index == LandscapeVariant.values.length + 1) {
-            return _buildLukangLanePreview(context);
-          }
-          final variant = LandscapeVariant.values[index - 1];
+          final variant = _previewScenes[index];
           return GestureDetector(
-            onTap: () => setState(() => _fullscreenVariant = variant),
+            onTap: () => setState(() => _fullscreenIndex = index),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: Stack(
@@ -190,7 +180,7 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
                         ),
                       ),
                       child: Text(
-                        _variantLabels[variant] ?? variant.name,
+                        _sceneLabel(variant),
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 11,
@@ -209,134 +199,11 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
     );
   }
 
-  Widget _buildLukangLanePreview(BuildContext context) {
-    const title = '鹿港九曲巷・十宜樓';
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      color: Colors.black,
-      child: InkWell(
-        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (context) => Scaffold(
-            backgroundColor: Colors.black,
-            appBar: AppBar(
-              title: const Text(title),
-              actions: [
-                IconButton(
-                  tooltip: '查看實景參考',
-                  icon: const Icon(Icons.open_in_new),
-                  onPressed: () async {
-                    final opened = await launchUrl(
-                      Uri.parse(
-                        'https://media.taiwan.net.tw/zh-tw/portal/travel/details/attraction_376470000a_000130',
-                      ),
-                      mode: LaunchMode.externalApplication,
-                    );
-                    if (!opened && context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('無法開啟實景參考')),
-                      );
-                    }
-                  },
-                ),
-              ],
-            ),
-            body: LayoutBuilder(
-              builder: (context, constraints) {
-                final portrait = constraints.maxHeight > constraints.maxWidth;
-                return SizedBox.expand(
-                  child: LukangLane(
-                    interactive: true,
-                    fit: portrait ? BoxFit.cover : BoxFit.contain,
-                    portraitFraming: portrait,
-                  ),
-                );
-              },
-            ),
-          ),
-        )),
-        child: const Stack(
-          fit: StackFit.expand,
-          children: [
-            LukangLane(fit: BoxFit.cover),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Padding(
-                padding: EdgeInsets.all(8),
-                child: Text(title, style: TextStyle(color: Colors.white)),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  String _sceneLabel(LandscapeVariant? variant) =>
+      variant == null ? _rainyFieldLaneTitle : _variantLabels[variant] ?? variant.name;
 
-  Widget _buildRainyFieldLanePreview(BuildContext context) {
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: Semantics(
-        button: true,
-        label: _rainyFieldLaneTitle,
-        child: InkWell(
-          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => Scaffold(
-              backgroundColor: Colors.black,
-              appBar: AppBar(
-                title: const Text(_rainyFieldLaneTitle),
-                backgroundColor: Colors.black,
-                foregroundColor: Colors.white,
-                actions: [
-                  IconButton(
-                    tooltip: '畫面對照',
-                    icon: const Icon(Icons.compare_outlined),
-                    onPressed: () => _openComparison(),
-                  ),
-                ],
-              ),
-              body: const RainyFieldLane(interactive: true),
-              bottomNavigationBar: const SafeArea(
-                top: false,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  child: Text(
-                    '點天空切換細雨，點稻田驚起白鷺鷥。\n'
-                    '點屋子開關燈，輕觸或滑過水圳看漣漪。',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white70),
-                  ),
-                ),
-              ),
-            ),
-          )),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              const RainyFieldLane(),
-              const Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: ColoredBox(
-                  color: Colors.black54,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                    child: Text(_rainyFieldLaneTitle,
-                        style: TextStyle(color: Colors.white)),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLandscape(LandscapeVariant variant, {bool interactive = false}) {
+  Widget _buildLandscape(LandscapeVariant? variant, {bool interactive = false}) {
+    if (variant == null) return RainyFieldLane(interactive: interactive, dayPhase: _dayPhase);
     final sky = switch (_dayPhase) {
       DayPhase.morning => const [Color(0xFFA6B9C5), Color(0xFFDFE3D5)],
       DayPhase.afternoon => const [Color(0xFF9EADB9), Color(0xFFD8DFDD)],
@@ -369,6 +236,7 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
           BiomeSceneryLayer(
             biome: _biomeFor(variant),
             dayPhase: _dayPhase,
+            weather: _weather,
             variantOverride: variant,
             interactive: interactive,
           ),
@@ -383,6 +251,7 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
     return PopupMenuButton<WeatherCondition>(
       tooltip: '預覽天氣',
       initialValue: _weather,
+      iconColor: Colors.white,
       icon: Icon(switch (_weather) {
         WeatherCondition.clear => Icons.wb_sunny_outlined,
         WeatherCondition.cloudy => Icons.cloud_outlined,
@@ -412,11 +281,14 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
       Alignment.bottomLeft,
       Alignment.bottomRight,
     ];
-    // The lower-left tile of the first sheet belonged to the retired Qigu scene.
+    // The contact sheets still contain the retired Qigu, Maokong and Songboling tiles.
     final variantIndex = variant?.index;
-    final index = variantIndex == null || variantIndex < 2
-        ? variantIndex
-        : variantIndex + 1;
+    final index = switch (variantIndex) {
+      null => null,
+      < 2 => variantIndex,
+      2 => 4,
+      _ => variantIndex + 3,
+    };
     final asset = index == null
         ? '$directory/rainy_field_lane.jpg'
         : '$directory/${sheets[index ~/ quadrants.length]}';
@@ -426,13 +298,14 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
         title: variant == null ? _rainyFieldLaneTitle : _landscapeReferences[variant]!.$1,
         asset: asset,
         alignment: alignment,
-        scene: variant == null ? const RainyFieldLane() : _buildLandscape(variant),
+        scene: _buildLandscape(variant),
       ),
     ));
   }
 
-  Widget _buildFullscreen(LandscapeVariant variant) {
-    final (place, source) = _landscapeReferences[variant]!;
+  Widget _buildFullscreen(int index) {
+    final variant = _previewScenes[index];
+    final (place, source) = _landscapeReferences[variant] ?? (null, null);
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
@@ -441,12 +314,18 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
           // Swipe left/right to navigate variants
           GestureDetector(
             behavior: HitTestBehavior.translucent,
+            onHorizontalDragStart: (_) => _horizontalDragDistance = 0,
+            onHorizontalDragUpdate: (details) =>
+                _horizontalDragDistance += details.delta.dx,
             onHorizontalDragEnd: (details) {
-              final index = LandscapeVariant.values.indexOf(variant);
-              if (details.primaryVelocity != null && details.primaryVelocity! < -300 && index < LandscapeVariant.values.length - 1) {
-                setState(() => _fullscreenVariant = LandscapeVariant.values[index + 1]);
-              } else if (details.primaryVelocity != null && details.primaryVelocity! > 300 && index > 0) {
-                setState(() => _fullscreenVariant = LandscapeVariant.values[index - 1]);
+              final velocity = details.primaryVelocity ?? 0;
+              final direction = _horizontalDragDistance.abs() >= 56
+                  ? _horizontalDragDistance
+                  : (velocity.abs() >= 300 ? velocity : 0);
+              if (direction < 0 && index + 1 < _previewScenes.length) {
+                setState(() => _fullscreenIndex = index + 1);
+              } else if (direction > 0 && index > 0) {
+                setState(() => _fullscreenIndex = index - 1);
               }
             },
             child: _buildLandscape(variant, interactive: true),
@@ -465,7 +344,7 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
                     IconButton(
                       tooltip: '返回場景總覽',
                       icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      onPressed: () => setState(() => _fullscreenVariant = null),
+                      onPressed: () => setState(() => _fullscreenIndex = null),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -473,25 +352,25 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            _variantLabels[variant] ?? variant.name,
+                            _sceneLabel(variant),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          Text(place,
+                          if (place != null) Text(place,
                               style: const TextStyle(color: Colors.white70)),
                         ],
                       ),
                     ),
-                    _buildWeatherMenu(),
+                    if (variant != null) _buildWeatherMenu(),
                     IconButton(
                       tooltip: '畫面對照',
                       icon: const Icon(Icons.compare_outlined, color: Colors.white),
                       onPressed: () => _openComparison(variant),
                     ),
-                    IconButton(
+                    if (source != null) IconButton(
                       tooltip: '開啟地景參考',
                       icon: const Icon(Icons.open_in_new, color: Colors.white70),
                       onPressed: () async {
@@ -524,7 +403,7 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      _interactionHints[variant]!,
+                      variant == null ? _rainyFieldLaneHint : _interactionHints[variant]!,
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Colors.white70),
                     ),
@@ -553,7 +432,8 @@ class _SceneryPreviewPageState extends State<SceneryPreviewPage> {
                           selected: isSelected,
                           onSelected: (_) => setState(() => _dayPhase = phase),
                           selectedColor: Colors.amber,
-                          backgroundColor: Colors.white12,
+                          backgroundColor: const Color(0xCC252D23),
+                          surfaceTintColor: Colors.transparent,
                           side: BorderSide.none,
                         );
                       }).toList(),

@@ -3,10 +3,17 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../../models/field_state.dart';
+
 class RainyFieldLane extends StatefulWidget {
-  const RainyFieldLane({super.key, this.interactive = false});
+  const RainyFieldLane({
+    super.key,
+    this.interactive = false,
+    this.dayPhase = DayPhase.afternoon,
+  });
 
   final bool interactive;
+  final DayPhase dayPhase;
 
   @override
   State<RainyFieldLane> createState() => _RainyFieldLaneState();
@@ -62,7 +69,7 @@ class _RainyFieldLaneState extends State<RainyFieldLane>
   Widget build(BuildContext context) {
     final scene = RepaintBoundary(
       child: CustomPaint(
-        painter: _RainyFieldLanePainter(lightsOn: _lightsOn),
+        painter: _RainyFieldLanePainter(lightsOn: _lightsOn, dayPhase: widget.dayPhase),
         size: Size.infinite,
       ),
     );
@@ -71,10 +78,8 @@ class _RainyFieldLaneState extends State<RainyFieldLane>
     return LayoutBuilder(
       builder: (context, constraints) {
         final view = _LaneView(constraints.biggest);
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapUp: (details) => _touch(view.toScene(details.localPosition)),
-          onPanUpdate: (details) {
+        return Listener(
+          onPointerMove: (details) {
             final point = view.toScene(details.localPosition);
             if (_openChannel.contains(point) &&
                 (_rippleCenter == null ||
@@ -83,29 +88,33 @@ class _RainyFieldLaneState extends State<RainyFieldLane>
               _rippleAnimation.forward(from: 0);
             }
           },
-          child: Stack(
-            alignment: Alignment.center,
-            fit: StackFit.expand,
-            children: [
-              scene,
-              if (_rippleCenter case final center?)
-                RepaintBoundary(
-                  child: CustomPaint(
-                    painter: _RipplePainter(center, _rippleAnimation),
-                  ),
-                ),
-              if (_raining || _flightStart != null)
-                RepaintBoundary(
-                  child: CustomPaint(
-                    painter: _WeatherAndBirdsPainter(
-                      raining: _raining,
-                      flightStart: _flightStart,
-                      rain: _rainAnimation,
-                      flight: _flightAnimation,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (details) => _touch(view.toScene(details.localPosition)),
+            child: Stack(
+              alignment: Alignment.center,
+              fit: StackFit.expand,
+              children: [
+                scene,
+                if (_rippleCenter case final center?)
+                  RepaintBoundary(
+                    child: CustomPaint(
+                      painter: _RipplePainter(center, _rippleAnimation),
                     ),
                   ),
-                ),
-            ],
+                if (_raining || _flightStart != null)
+                  RepaintBoundary(
+                    child: CustomPaint(
+                      painter: _WeatherAndBirdsPainter(
+                        raining: _raining,
+                        flightStart: _flightStart,
+                        rain: _rainAnimation,
+                        flight: _flightAnimation,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         );
       },
@@ -316,14 +325,28 @@ class _WeatherAndBirdsPainter extends CustomPainter {
 }
 
 class _RainyFieldLanePainter extends CustomPainter {
-  const _RainyFieldLanePainter({required this.lightsOn});
+  const _RainyFieldLanePainter({required this.lightsOn, required this.dayPhase});
 
   final bool lightsOn;
+  final DayPhase dayPhase;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.clipRect(Offset.zero & size);
+    final tint = switch (dayPhase) {
+      DayPhase.morning => const Color(0xFFD8DDCB),
+      DayPhase.afternoon => const Color(0xFFFFFFFF),
+      DayPhase.evening => const Color(0xFFB38B83),
+      DayPhase.night => const Color(0xFF3A527A),
+    };
+    final tintScene = dayPhase != DayPhase.afternoon;
+    if (tintScene) {
+      canvas.saveLayer(
+        Offset.zero & size,
+        Paint()..colorFilter = ColorFilter.mode(tint, BlendMode.modulate),
+      );
+    }
     _LaneView(size).apply(canvas);
     canvas.drawRect(
       const Rect.fromLTWH(0, 0, 800, 600),
@@ -368,6 +391,18 @@ class _RainyFieldLanePainter extends CustomPainter {
     _drawYardWall(canvas);
     _bananaLeaves(canvas);
     _utilityLines(canvas);
+    if (tintScene) {
+      canvas.restore();
+      if (lightsOn && dayPhase == DayPhase.night) {
+        _LaneView(size).apply(canvas);
+        for (final y in [215.0, 270.0]) {
+          for (final x in [474.0, 547.0]) {
+            canvas.drawRect(Rect.fromLTWH(x, y, 32, 28),
+                _fill(const Color(0x88F6C572)));
+          }
+        }
+      }
+    }
     canvas.restore();
   }
 
@@ -486,6 +521,19 @@ class _RainyFieldLanePainter extends CustomPainter {
         _laneAsphalt,
       ),
     );
+    canvas.save();
+    canvas.clipPath(_laneAsphalt);
+    final grain = Random(250);
+    for (var i = 0; i < 1800; i++) {
+      final y = 320 + grain.nextDouble() * 280;
+      final x = 150 + grain.nextDouble() * 650;
+      final radius = (0.35 + (y - 320) / 150) * grain.nextDouble();
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(x, y), width: radius * 2.4, height: radius),
+        _fill(i.isEven ? const Color(0x557A7265) : const Color(0x5556534A)),
+      );
+    }
+    canvas.restore();
     final ditch = Path()
       ..moveTo(725, 318)
       ..cubicTo(701, 365, 455, 433, 281, 600)
@@ -494,6 +542,16 @@ class _RainyFieldLanePainter extends CustomPainter {
       ..close();
     canvas.drawPath(ditch, _fill(const Color(0xFF8B8B78)));
     canvas.drawPath(_channel, _fill(const Color(0xFF435A57)));
+    canvas.save();
+    canvas.clipPath(_channel);
+    for (var i = 0; i < 190; i++) {
+      final x = 200 + grain.nextDouble() * 520;
+      final y = 320 + grain.nextDouble() * 280;
+      final span = 2 + grain.nextDouble() * 15 * (y - 300) / 300;
+      canvas.drawLine(Offset(x, y), Offset(x + span, y + 0.6),
+          _stroke(i.isEven ? const Color(0x7796ADAE) : const Color(0x55415148), 0.65));
+    }
+    canvas.restore();
     final bank = Path()
       ..moveTo(718, 324)
       ..cubicTo(681, 357, 395, 445, 184, 600);
@@ -628,6 +686,16 @@ class _RainyFieldLanePainter extends CustomPainter {
         Offset(451, y),
         Offset(604, y),
         _stroke(const Color(0xFFAAA792), 0.45),
+      );
+    }
+    final weathering = Random(665);
+    for (var i = 0; i < 330; i++) {
+      final x = 452 + weathering.nextDouble() * 151;
+      final y = 194 + weathering.nextDouble() * 135;
+      final r = 0.35 + weathering.nextDouble() * 1.45;
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(x, y), width: r, height: r * 3.1),
+        _fill(i.isEven ? const Color(0x776F705D) : const Color(0x77B1A692)),
       );
     }
     for (final y in [215.0, 270.0]) {
@@ -948,5 +1016,5 @@ class _RainyFieldLanePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RainyFieldLanePainter oldDelegate) =>
-      lightsOn != oldDelegate.lightsOn;
+      lightsOn != oldDelegate.lightsOn || dayPhase != oldDelegate.dayPhase;
 }
