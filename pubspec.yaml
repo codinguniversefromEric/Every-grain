@@ -10,8 +10,10 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  cupertino_ui: ^1.1.8
   flutter_localizations:
     sdk: flutter
+  material_ui: ^1.13.0
   intl: ^0.20.1
   shared_preferences: ^2.2.3
   geolocator: ^14.0.3
