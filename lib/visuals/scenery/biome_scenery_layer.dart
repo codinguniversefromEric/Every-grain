@@ -173,6 +173,7 @@ class BiomeSceneryLayer extends StatefulWidget {
   final WeatherCondition weather;
   final LandscapeVariant? variantOverride;
   final bool interactive;
+  final bool showBackdropSky;
 
   const BiomeSceneryLayer({
     super.key,
@@ -181,6 +182,7 @@ class BiomeSceneryLayer extends StatefulWidget {
     this.weather = WeatherCondition.clear,
     this.variantOverride,
     this.interactive = false,
+    this.showBackdropSky = true,
   });
 
   @override
@@ -289,6 +291,7 @@ class _BiomeSceneryLayerState extends State<BiomeSceneryLayer>
               biome: widget.biome,
               dayPhase: widget.dayPhase,
               variant: _variant,
+              showBackdropSky: widget.showBackdropSky,
               wetGround: (_variant == LandscapeVariant.eastRiftValley ||
                       _variant == LandscapeVariant.northEstuary ||
                       _variant == LandscapeVariant.southPlains ||
@@ -350,6 +353,7 @@ class _SceneryPainter extends CustomPainter {
   final DayPhase dayPhase;
   final LandscapeVariant variant;
   final bool wetGround;
+  final bool showBackdropSky;
   final double animationValue;
   final int seed;
   final _SceneLayout layout;
@@ -362,6 +366,7 @@ class _SceneryPainter extends CustomPainter {
     required this.dayPhase,
     required this.variant,
     required this.wetGround,
+    required this.showBackdropSky,
     required this.animationValue,
     required this.seed,
     required this.layout,
@@ -451,7 +456,7 @@ class _SceneryPainter extends CustomPainter {
     canvas.clipRect(bounds);
 
     final currentKey =
-        '${variant.name}_${size.width}x${size.height}_${dayPhase.name}_${seed}_$wetGround';
+        '${variant.name}_${size.width}x${size.height}_${dayPhase.name}_${seed}_${wetGround}_$showBackdropSky';
 
     if (cache.key != currentKey || cache.picture == null) {
       final recorder = ui.PictureRecorder();
@@ -2242,6 +2247,7 @@ class _SceneryPainter extends CustomPainter {
         oldDelegate.dayPhase != dayPhase ||
         oldDelegate.variant != variant ||
         oldDelegate.wetGround != wetGround ||
+        oldDelegate.showBackdropSky != showBackdropSky ||
         oldDelegate.seed != seed ||
         oldDelegate.animationValue != animationValue ||
         oldDelegate.touch != touch ||

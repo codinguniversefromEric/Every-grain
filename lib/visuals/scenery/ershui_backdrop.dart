@@ -19,13 +19,15 @@ extension _ErshuiBackdrop on _SceneryPainter {
       );
     }
 
-    wash(
-      Path()..addRect(Offset.zero & size),
-      0,
-      ridgeBase,
-      0xFF9CB2CC,
-      0xFFDCE3E7,
-    );
+    if (showBackdropSky) {
+      wash(
+        Path()..addRect(Offset.zero & size),
+        0,
+        ridgeBase,
+        0xFF9CB2CC,
+        0xFFDCE3E7,
+      );
+    }
     final mist = Paint()
       ..maskFilter = MaskFilter.blur(BlurStyle.normal, unit * 0.009);
     for (final (x, y, span, lift) in [

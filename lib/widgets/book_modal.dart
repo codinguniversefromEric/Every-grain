@@ -65,9 +65,7 @@ class _BookModalContentState extends State<_BookModalContent> {
   static const leatherLight = Color(0xFF674638);
 
   static const paper = Color(0xFFE9DFC8);
-  static const paperLight = Color(0xFFF2E9D6);
   static const ink = Color(0xFF3D2A20);
-  static const fadedInk = Color(0xFF665246);
   static const oldGold = Color(0xFF9A7A42);
 
   @override

@@ -59,12 +59,13 @@ class _LivingSkyBackgroundState extends State<LivingSkyBackground>
         final dayBottom = AppColors.skyBottomAfternoon;
         return Color.lerp(isTop ? sunsetTop : sunsetBottom, isTop ? dayTop : dayBottom, t)!;
       } else if (elevation > -20) {
-        final t = (elevation + 20) / 20.0;
-        final nightTop = AppColors.skyTopNight;
-        final nightBottom = AppColors.skyBottomNight;
-        final sunsetTop = AppColors.skyTopEvening;
-        final sunsetBottom = AppColors.skyBottomEvening;
-        return Color.lerp(isTop ? nightTop : nightBottom, isTop ? sunsetTop : sunsetBottom, t)!;
+        final night = isTop ? AppColors.skyTopNight : AppColors.skyBottomNight;
+        final sunset = isTop ? AppColors.skyTopEvening : AppColors.skyBottomEvening;
+        final violet = isTop ? const Color(0xFF493066) : const Color(0xFF9B73AF);
+        if (elevation < -12) {
+          return Color.lerp(night, violet, (elevation + 20) / 8)!;
+        }
+        return Color.lerp(violet, sunset, (elevation + 12) / 12)!;
       } else {
         return isTop ? AppColors.skyTopNight : AppColors.skyBottomNight;
       }

@@ -22,13 +22,15 @@ extension _ChishangRiftValley on _SceneryPainter {
       );
     }
 
-    wash(
-      Path()..addRect(Offset.zero & size),
-      0,
-      horizon,
-      0xFF91A9C3,
-      0xFFDEE3E5,
-    );
+    if (showBackdropSky) {
+      wash(
+        Path()..addRect(Offset.zero & size),
+        0,
+        horizon,
+        0xFF91A9C3,
+        0xFFDEE3E5,
+      );
+    }
 
     final cloud = Paint()
       ..maskFilter = MaskFilter.blur(BlurStyle.normal, distanceScale * 0.012);

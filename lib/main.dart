@@ -376,6 +376,7 @@ class _RiceFieldScreenState extends State<RiceFieldScreen>
                 child: RepaintBoundary(
                   child: BiomeSceneryLayer(
                     biome: state.currentBiome,
+                    showBackdropSky: false,
                     interactive: !isTakingScreenshot,
                     dayPhase: state.dayPeriod,
                     weather: state.weatherCondition,
