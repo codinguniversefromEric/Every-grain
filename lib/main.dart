@@ -10,15 +10,13 @@ import 'services/background_service.dart';
 import 'theme/animation_constants.dart';
 import 'visuals/living_sky.dart';
 import 'visuals/cloud_layer.dart';
-import 'visuals/rain_layer.dart';
-import 'visuals/fireflies_layer.dart';
 import 'visuals/scenery/biome_scenery_layer.dart';
+import 'visuals/scenery/scenery_atmosphere.dart';
 import 'widgets/book_modal.dart';
 import 'visuals/collection/collection_grid.dart';
 import 'visuals/dragonfly_layer.dart';
 import 'visuals/water_ripple_layer.dart';
 import 'visuals/shooting_star_layer.dart';
-import 'visuals/mist_layer.dart';
 import 'visuals/wind_gust_layer.dart';
 import 'visuals/egret_flock_layer.dart';
 
@@ -40,7 +38,9 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  if (defaultTargetPlatform != TargetPlatform.iOS) {
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  }
 
   runApp(const RiceJourneyApp());
 }
@@ -121,15 +121,12 @@ bool isTakingScreenshot = false;
 
 // ⚠️ 測試期間設為 true，正式上架生產環境前請改為 false
 const bool isBetaTestMode = false;
-const bool showDeveloperControls =
-    kDebugMode || isBetaTestMode || bool.fromEnvironment('SHOW_DEVELOPER_CONTROLS');
 
 class _RiceFieldScreenState extends State<RiceFieldScreen>
     with WidgetsBindingObserver {
   late final StateManager _stateManager;
   late final ReviewService _reviewService;
   bool _showMicroSimulation = false;
-  bool _isBookOpen = false;
 
   Widget _buildCornerButton({
   required IconData icon,
@@ -270,19 +267,10 @@ class _RiceFieldScreenState extends State<RiceFieldScreen>
     );
   }
 
-  Future<void> _openBook({required String title, required Widget content}) async {
-    if (_isBookOpen) return;
-    setState(() => _isBookOpen = true);
-    try {
-      await showBookModal(context, title: title, content: content);
-    } finally {
-      if (mounted) setState(() => _isBookOpen = false);
-    }
-  }
-
   void _openJournal() {
     final state = _stateManager;
-    _openBook(
+    showBookModal(
+      context,
       title: !state.hasReadFirstLetter ? AppLocalizations.of(context)!.journalGrandpaTitle : AppLocalizations.of(context)!.journalTitle,
       content: JournalDialog(
           isFirstLetter: !state.hasReadFirstLetter,
@@ -376,14 +364,6 @@ class _RiceFieldScreenState extends State<RiceFieldScreen>
                   ),
                 ),
 
-              // 1.6. Rain Layer
-              if (state.weatherCondition == WeatherCondition.rainy || state.weatherCondition == WeatherCondition.stormy)
-                Positioned.fill(
-                  child: RepaintBoundary(
-                    child: RainLayer(weather: state.weatherCondition),
-                  ),
-                ),
-
               // 1.8. Egrets (Daylight only)
               if (state.dayPeriod != DayPhase.night &&
                   state.weatherCondition == WeatherCondition.clear)
@@ -391,25 +371,15 @@ class _RiceFieldScreenState extends State<RiceFieldScreen>
                   child: RepaintBoundary(child: EgretFlockLayer()),
                 ),
 
-              // 2. Ambient Fireflies (only at night)
-              if (state.dayPeriod == DayPhase.night)
-                const Positioned.fill(
-                  child: RepaintBoundary(child: FirefliesLayer()),
-                ),
-
-              // 3. Morning/Evening Mist
-              if (state.dayPeriod == DayPhase.morning ||
-                  state.dayPeriod == DayPhase.evening)
-                const Positioned.fill(
-                  child: RepaintBoundary(child: MistLayer()),
-                ),
-
               // 4. Scenery Biome Layer (Mountains, Ocean, Plains)
               Positioned.fill(
                 child: RepaintBoundary(
                   child: BiomeSceneryLayer(
                     biome: state.currentBiome,
+                    showBackdropSky: false,
+                    interactive: !isTakingScreenshot,
                     dayPhase: state.dayPeriod,
+                    weather: state.weatherCondition,
                   ),
                 ),
               ),
@@ -420,9 +390,41 @@ class _RiceFieldScreenState extends State<RiceFieldScreen>
                 left: 0,
                 right: 0,
                 child: RepaintBoundary(
-                  child: RicePlantLayer(
-                    growthStage: state.growthStage,
-                    variety: state.currentVariety,
+                  child: IgnorePointer(
+                    child: ColorFiltered(
+                      colorFilter: ColorFilter.mode(
+                        state.dayPeriod == DayPhase.night
+                            ? const Color(0xFF53626C)
+                            : Colors.white,
+                        BlendMode.modulate,
+                      ),
+                      child: RicePlantLayer(
+                        growthStage: state.growthStage,
+                        variety: state.currentVariety,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
+              Positioned.fill(
+                child: SceneryAtmosphere(
+                  dayPhase: state.dayPeriod,
+                  weather: state.weatherCondition,
+                ),
+              ),
+
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: MediaQuery.paddingOf(context).top,
+                child: IgnorePointer(
+                  child: AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: state.dayPeriod == DayPhase.night
+                        ? SystemUiOverlayStyle.light
+                        : SystemUiOverlayStyle.dark,
+                    child: const SizedBox.expand(),
                   ),
                 ),
               ),
@@ -442,27 +444,25 @@ class _RiceFieldScreenState extends State<RiceFieldScreen>
                           opacity:
                               (0.5 +
                               0.5 * (1.0 - ((value * 2) % 1.0))), // Pulsing
-                          child: !isTakingScreenshot
-                              ? Wrap(
-                                  alignment: WrapAlignment.center,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  spacing: 8,
+                          child: !isTakingScreenshot 
+                              ? Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Text(
-                                      AppLocalizations.of(context)!.swipeToHarvest,
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 18,
-                                        letterSpacing: 2,
-                                      ),
-                                    ),
-                                    const Icon(
-                                      Icons.keyboard_double_arrow_right,
-                                      color: Colors.white,
-                                    ),
-                                  ],
-                                )
+                                AppLocalizations.of(context)!.swipeToHarvest,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  letterSpacing: 2,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              const Icon(
+                                    Icons.keyboard_double_arrow_right,
+                                    color: Colors.white,
+                                  ),
+                                ],
+                              )
                               : const SizedBox.shrink(),
                         );
                       },
@@ -476,14 +476,14 @@ class _RiceFieldScreenState extends State<RiceFieldScreen>
                       state.growthStage == GrowthStage.heading ||
                       state.growthStage == GrowthStage.ripening))
                 const Positioned.fill(
-                  child: RepaintBoundary(child: DragonflyLayer()),
+                  child: IgnorePointer(child: RepaintBoundary(child: DragonflyLayer())),
                 ),
 
               // 6. Water Ripples (Flooded Paddy Stages)
               if (state.growthStage == GrowthStage.fallow ||
                   state.growthStage == GrowthStage.seedling)
                 const Positioned.fill(
-                  child: RepaintBoundary(child: WaterRippleLayer()),
+                  child: IgnorePointer(child: RepaintBoundary(child: WaterRippleLayer())),
                 ),
 
               // 6.5. Wind Gusts (Afternoon/Evening or Stormy)
@@ -491,8 +491,10 @@ class _RiceFieldScreenState extends State<RiceFieldScreen>
                   state.dayPeriod == DayPhase.evening ||
                   state.weatherCondition == WeatherCondition.stormy)
                 Positioned.fill(
-                  child: RepaintBoundary(
-                    child: WindGustLayer(weather: state.weatherCondition),
+                  child: IgnorePointer(
+                    child: RepaintBoundary(
+                      child: WindGustLayer(weather: state.weatherCondition),
+                    ),
                   ),
                 ),
 
@@ -517,7 +519,7 @@ class _RiceFieldScreenState extends State<RiceFieldScreen>
                 ),
 
               // 7. Developer Controls (Beta Test Mode or Debug Mode)
-              if (showDeveloperControls && !isTakingScreenshot)
+              if ((kDebugMode || isBetaTestMode) && !isTakingScreenshot)
                 Positioned(
                   top: 20,
                   right: 20,
@@ -551,7 +553,8 @@ class _RiceFieldScreenState extends State<RiceFieldScreen>
                       enabled: _stateManager.unlockedVarieties.isNotEmpty,
                       tooltip: AppLocalizations.of(context)!.collectionTooltip,
                       onPressed: () {
-                        _openBook(
+                        showBookModal(
+                          context,
                           title: AppLocalizations.of(context)!.collectionTitle,
                           content: CollectionGrid(
                             unlockedIds: _stateManager.unlockedVarieties,
@@ -587,7 +590,7 @@ class _RiceFieldScreenState extends State<RiceFieldScreen>
               // 9. Farming Journal Button
               if (!isTakingScreenshot)
                 Positioned(
-                  top: showDeveloperControls ? 80 : 20,
+                  top: (kDebugMode || isBetaTestMode) ? 80 : 20,
                   left: 20,
                   child: SafeArea(
                     child: JournalButton(
@@ -649,14 +652,11 @@ class _RiceFieldScreenState extends State<RiceFieldScreen>
         ); // closes Scaffold
         }
 
-        return TickerMode(
-          enabled: !_isBookOpen,
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 1000),
-            switchInCurve: Curves.easeIn,
-            switchOutCurve: Curves.easeOut,
-            child: currentContent,
-          ),
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 1000),
+          switchInCurve: Curves.easeIn,
+          switchOutCurve: Curves.easeOut,
+          child: currentContent,
         );
       },
     );

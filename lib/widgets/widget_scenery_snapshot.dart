@@ -54,7 +54,9 @@ Widget build(BuildContext context) {
                 // Mountains
                 BiomeSceneryLayer(
                   biome: state.currentBiome,
+                  showBackdropSky: false,
                   dayPhase: state.dayPeriod,
+                  weather: state.weatherCondition,
                 ),
 
                 // Ground

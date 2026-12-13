@@ -64,7 +64,7 @@ App 會根據各種條件（例如節氣、地點、時間等）來呈現對應�
 - **網頁極簡設計原則 (KISS Principle & Breathing Space)**：處理網頁端 UI 時，拒絕過度設計 (Over-engineering)。優先採用最穩定的靜態排版，避免依賴複雜的 JavaScript 滾動監聽或花俏的浮動特效。重視版面的「留白與呼吸空間」（例如維持左右寬裕的 padding），不盲目追求擁擠的滿版 (Full-bleed) 沉浸設計。同時需嚴格確保跨平台瀏覽器（尤其是 iOS Safari）的基礎互動相容性。
 - **在地連結**：根據 GPS 決定種植品種 (如高雄139號、台南11號)，並在收割時解鎖在地知識卡。
 - 詳細的設計理念與 MVP 規格，請參閱專屬設計手冊：
-👉 [docs/PRODUCT_VISION.md](file:///Users/giyoshimiken/Documents/Every-grain/docs/PRODUCT_VISION.md)
+👉 [docs/PRODUCT_VISION.md](docs/PRODUCT_VISION.md)
 
 ## 自動化部署與基礎設施 (CI/CD & Infrastructure)
 1. **GitHub Pages 網站部署**:

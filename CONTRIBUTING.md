@@ -12,10 +12,10 @@
 
 ```sh
 flutter analyze
-flutter test test/services test/widget_test.dart
+flutter test
 ```
 
-商店截圖生成器位於 [test/aso_generator_test.dart](test/aso_generator_test.dart)，執行時會寫入 `website/assets/screenshots/`。
+商店圖稿請使用 [桌面截圖工具](lib/main_aso_generator.dart)。若要用測試工具輸出尺寸檢查用的 PNG，可執行 `flutter test --dart-define=EXPORT_ASO=true test/aso_generator_test.dart`，檔案會寫入 `build/aso/`。
 
 翻譯請編輯 [lib/l10n/](lib/l10n/) 的 `.arb` 檔案，再用 `flutter gen-l10n` 更新產生的 Dart 檔案。涉及桌面小工具、定位或背景音效的修改，請在受影響的 iOS 或 Android 裝置上確認行為。
 
@@ -23,6 +23,6 @@ flutter test test/services test/widget_test.dart
 
 Use [GitHub Issues](https://github.com/codinguniversefromEric/Every-grain/issues) for bug reports. Include your app version, device and OS, steps to reproduce, and the expected and actual behavior.
 
-To contribute a change, fork the repository and follow the [local setup](README_en.md#run-locally). Format the Dart files you edit with `dart format`, run `flutter analyze` and `flutter test test/services test/widget_test.dart`, then describe the change and how you checked it in your pull request.
+To contribute a change, fork the repository and follow the [local setup](README_en.md#run-locally). Format the Dart files you edit with `dart format`, run `flutter analyze` and `flutter test`, then describe the change and how you checked it in your pull request.
 
 For translations, edit the `.arb` files in [lib/l10n/](lib/l10n/) and run `flutter gen-l10n`. For platform features such as widgets, location, or background audio, check the change on the affected platform.

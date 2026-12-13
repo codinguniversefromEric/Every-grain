@@ -105,11 +105,8 @@ struct RiceWidgetEntryView: View {
     @ViewBuilder
     var content: some View {
         ZStack {
-            Color.black
-
             if let image = uiImage {
-                Image(uiImage: image)
-                    .resizable()
+                sceneryImage(image)
                     .aspectRatio(contentMode: .fill)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .clipped()
@@ -133,6 +130,16 @@ struct RiceWidgetEntryView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+
+    @ViewBuilder
+    private func sceneryImage(_ image: UIImage) -> some View {
+        let scenery = Image(uiImage: image).resizable()
+        if #available(iOS 18.0, *) {
+            scenery.widgetAccentedRenderingMode(.desaturated)
+        } else {
+            scenery
+        }
+    }
     
     func getFileSize(path: String) -> UInt64 {
         do {
@@ -151,7 +158,7 @@ struct RiceWidgetEntryView: View {
                     for: .widget
                 )
         } else {
-            content
+            content.background(Color.black)
         }
     }
 }
